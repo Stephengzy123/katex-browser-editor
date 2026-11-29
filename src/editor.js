@@ -38,6 +38,12 @@ const PROOF_NOTATIONS = [
         ['Symbols', 'times', 'Multiply ×', String.raw `\times`], ['Symbols', 'cdot', 'Dot product ·', String.raw `\cdot`],
         ['Symbols', 'divide', 'Divide ÷', String.raw `\div`], ['Symbols', 'pm', 'Plus or minus ±', String.raw `\pm`],
         ['Symbols', 'infinity', 'Infinity ∞', String.raw `\infty`], ['Symbols', 'dots', 'Ellipsis …', String.raw `\ldots`],
+        ['Symbols', 'cdots', 'Centered dots ⋯', String.raw `\cdots`],
+        ['Symbols', 'vdots', 'Vertical dots ⋮', String.raw `\vdots`],
+        ['Symbols', 'ddots', 'Descending diagonal dots ⋱', String.raw `\ddots`],
+        ['Symbols', 'iddots', 'Ascending diagonal dots ⋰', String.raw `\iddots`],
+        ['Symbols', 'dotsb', 'Dots between operators', String.raw `\dotsb`],
+        ['Symbols', 'dotsc', 'Dots after commas', String.raw `\dotsc`],
         ['Relations and logic', 'le', 'Less than or equal ≤', String.raw `\le`], ['Relations and logic', 'ge', 'Greater than or equal ≥', String.raw `\ge`],
         ['Relations and logic', 'ne', 'Not equal ≠', String.raw `\ne`], ['Relations and logic', 'approx', 'Approximately ≈', String.raw `\approx`],
         ['Relations and logic', 'implies', 'Implies ⇒', String.raw `\implies`], ['Relations and logic', 'iff', 'If and only if ⇔', String.raw `\iff`],
@@ -565,7 +571,7 @@ $('confirm-image').addEventListener('click',()=>{
 });
 
 const environmentDelimiters=['align','align*','alignat','alignat*','gather','gather*','equation','equation*','CD'].map(name=>({left:'\\begin{'+name+'}',right:'\\end{'+name+'}',display:true}));
-const options={throwOnError:true,trust:false,strict:code=>code==='newLineInDisplayMode'?'ignore':'warn',output:'htmlAndMathml'};
+const options={macros:{'\\iddots':String.raw`\mathinner{\raisebox{0.1em}{.}\mkern2mu\raisebox{0.4em}{.}\mkern2mu\raisebox{0.7em}{.}}`},throwOnError:true,trust:false,strict:code=>code==='newLineInDisplayMode'?'ignore':'warn',output:'htmlAndMathml'};
 // Text-only LaTeX (such as \text and \textbf) should flow like prose, not an indivisible equation.
 function wrapLatexProse(){
   const allowed=new Set(['math','semantics','mrow','mstyle','mtext','mspace','annotation']);

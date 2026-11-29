@@ -234,6 +234,11 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 @media print{#preview .markdown-heading{break-after:avoid;page-break-after:avoid}#preview code,#preview pre{color:#111}}
 
 .columns[data-expanded="preview"] .image-controls{display:none!important}
+
+#preview .katex:not(.katex-display .katex):has(.editor-align-baseline) { vertical-align: baseline; }
+#preview .katex:not(.katex-display .katex):has(.editor-align-mathtop) { vertical-align: text-top; }
+#preview .katex:not(.katex-display .katex):has(.editor-align-mathbottom) { vertical-align: text-bottom; }
+#preview .katex:not(.katex-display .katex):has(.editor-align-mathmiddle) { vertical-align: middle; }
 </style></head><body>
 <h1>KaTeX editor</h1>
 <div class="tab-bar"><div id="document-tabs" class="document-tabs" role="tablist" aria-label="Documents"></div><button id="new-tab" type="button" disabled>New tab</button><button id="open-settings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog" aria-expanded="false">&#9881;&#65038;</button><span id="tab-count" class="hint">1/10</span></div>
@@ -253,6 +258,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <p><strong>Insert notation</strong> builds formulas from editable fields. <strong>Format</strong> formats selected text or inserts a block at the cursor. Alignment, centered equations, matrices and cases are available.</p>
 <p>Use <code>\begin{align} a &amp;= b \\ c &amp;= d \end{align}</code> for numbered alignment, or <code>align*</code> without numbers. The <code>&amp;</code> marks alignment and <code>\\</code> separates rows. Separate-line insertion uses <code>$$…$$</code> in Text + math mode and <code>\\</code> in Equation mode.</p>
 <p>Use Symbols in Insert notation for horizontal, vertical and diagonal dots, including <code>\iddots</code> for ascending dots. KaTeX supports selected LaTeX commands without a package preamble.</p>
+<p>For a single inline formula, use Format → Inline alignment or wrap the formula with <code>\baseline{…}</code>, <code>\mathtop{…}</code>, <code>\mathbottom{…}</code>, or <code>\mathmiddle{…}</code>.</p>
 <h3>Basic Markdown</h3>
 <p>In Text + math mode, use <code>**bold**</code>, <code>*italic*</code> or <code>_italic_</code>, <code>~~strikethrough~~</code>, and backticks for inline code. Start a line with <code>#</code>, <code>##</code> or <code>###</code> for a heading, <code>- </code> for a bullet, or <code>1. </code> for a numbered list. Triple backticks make a code block.</p>
 <p>Math inside its delimiters keeps its LaTeX syntax. HTML, links and external Markdown images stay literal text; use Insert image for local images. PDF exports show the formatted result; source downloads preserve what you typed.</p>
@@ -351,6 +357,15 @@ for(const [id,label,environment,rows] of [
   ['cases','Piecewise / cases (any number of rows)','cases','x^2 & x \\ge 0\n-x & x < 0']
 ]){
   PROOF_NOTATIONS.push({id:'layout-'+id,group:'Environments and layouts',label,environment,help:layoutHelp,template:'\\begin{'+environment+'}\n{{rows}}\n\\end{'+environment+'}',fields:[layoutRows(rows)]});
+}
+const inlineAlignments = {baseline:'Baseline', mathtop:'Top', mathbottom:'Bottom', mathmiddle:'Middle'};
+for (const [command, label] of Object.entries(inlineAlignments)) {
+  PROOF_NOTATIONS.push({
+    id:'layout-inline-'+command, group:'Inline alignment', label,
+    template:'\\'+command+'{ {{expression}} }',
+    help:'Wrap an inline equation to change its alignment with the surrounding text.',
+    fields:[f('expression','Expression','x^2')]
+  });
 }
 PROOF_NOTATIONS.push({id:'layout-equation',group:'Environments and layouts',label:'Equation (numbered)',environment:'equation',help:'Select source text to wrap only that expression in an equation block.',template:'\\begin{equation}\n{{expression}}\n\\end{equation}',fields:[{...f('expression','Equation','E=mc^2'),multiline:true}]});
 
@@ -843,7 +858,11 @@ $('confirm-image').addEventListener('click',()=>{
 });
 
 const environmentDelimiters=['align','align*','alignat','alignat*','gather','gather*','equation','equation*','CD'].map(name=>({left:'\\begin{'+name+'}',right:'\\end{'+name+'}',display:true}));
-const options={macros:{'\\iddots':String.raw`\mathinner{\raisebox{0.1em}{.}\mkern2mu\raisebox{0.4em}{.}\mkern2mu\raisebox{0.7em}{.}}`},throwOnError:true,trust:false,strict:code=>code==='newLineInDisplayMode'?'ignore':'warn',output:'htmlAndMathml'};
+const inlineAlignmentClasses = new Set(Object.keys(inlineAlignments).map(name => 'editor-align-'+name));
+const inlineAlignmentMacros = Object.fromEntries(Object.keys(inlineAlignments).map(name => [
+  '\\'+name, '\\htmlClass{editor-align-'+name+'}{#1}'
+]));
+const options={macros:{...inlineAlignmentMacros,'\\iddots':String.raw`\mathinner{\raisebox{0.1em}{.}\mkern2mu\raisebox{0.4em}{.}\mkern2mu\raisebox{0.7em}{.}}`},throwOnError:true,trust:context=>context.command==='\\htmlClass'&&inlineAlignmentClasses.has(context.class),strict:code=>['newLineInDisplayMode','htmlExtension'].includes(code)?'ignore':'warn',output:'htmlAndMathml'};
 // Text-only LaTeX (such as \text and \textbf) should flow like prose, not an indivisible equation.
 function wrapLatexProse(){
   const allowed=new Set(['math','semantics','mrow','mstyle','mtext','mspace','annotation']);
@@ -1088,7 +1107,7 @@ function insertEquationLine(tex){
 }
 function insertNotation(separateLine=false){
   const tex=currentTex();
-  let text=mode.value==='equation'?tex:mathInsertion(source.value,selection.start,tex,$('display').checked||Boolean(selected.environment));
+  let text=mode.value==='equation'?tex:mathInsertion(source.value,selection.start,tex,!selected.id.startsWith('layout-inline-')&&($('display').checked||Boolean(selected.environment)));
   if(separateLine && mode.value==='equation'){
     insertEquationLine(tex);render();save();dialog.close();source.focus();return;
   }

@@ -80,6 +80,15 @@ for(const [id,label,environment,rows] of [
 ]){
   PROOF_NOTATIONS.push({id:'layout-'+id,group:'Environments and layouts',label,environment,help:layoutHelp,template:'\\begin{'+environment+'}\n{{rows}}\n\\end{'+environment+'}',fields:[layoutRows(rows)]});
 }
+const inlineAlignments = {baseline:'Baseline', mathtop:'Top', mathbottom:'Bottom', mathmiddle:'Middle'};
+for (const [command, label] of Object.entries(inlineAlignments)) {
+  PROOF_NOTATIONS.push({
+    id:'layout-inline-'+command, group:'Inline alignment', label,
+    template:'\\'+command+'{ {{expression}} }',
+    help:'Wrap an inline equation to change its alignment with the surrounding text.',
+    fields:[f('expression','Expression','x^2')]
+  });
+}
 PROOF_NOTATIONS.push({id:'layout-equation',group:'Environments and layouts',label:'Equation (numbered)',environment:'equation',help:'Select source text to wrap only that expression in an equation block.',template:'\\begin{equation}\n{{expression}}\n\\end{equation}',fields:[{...f('expression','Equation','E=mc^2'),multiline:true}]});
 
 function notationTex(notation, values) {
@@ -571,7 +580,11 @@ $('confirm-image').addEventListener('click',()=>{
 });
 
 const environmentDelimiters=['align','align*','alignat','alignat*','gather','gather*','equation','equation*','CD'].map(name=>({left:'\\begin{'+name+'}',right:'\\end{'+name+'}',display:true}));
-const options={macros:{'\\iddots':String.raw`\mathinner{\raisebox{0.1em}{.}\mkern2mu\raisebox{0.4em}{.}\mkern2mu\raisebox{0.7em}{.}}`},throwOnError:true,trust:false,strict:code=>code==='newLineInDisplayMode'?'ignore':'warn',output:'htmlAndMathml'};
+const inlineAlignmentClasses = new Set(Object.keys(inlineAlignments).map(name => 'editor-align-'+name));
+const inlineAlignmentMacros = Object.fromEntries(Object.keys(inlineAlignments).map(name => [
+  '\\'+name, '\\htmlClass{editor-align-'+name+'}{#1}'
+]));
+const options={macros:{...inlineAlignmentMacros,'\\iddots':String.raw`\mathinner{\raisebox{0.1em}{.}\mkern2mu\raisebox{0.4em}{.}\mkern2mu\raisebox{0.7em}{.}}`},throwOnError:true,trust:context=>context.command==='\\htmlClass'&&inlineAlignmentClasses.has(context.class),strict:code=>['newLineInDisplayMode','htmlExtension'].includes(code)?'ignore':'warn',output:'htmlAndMathml'};
 // Text-only LaTeX (such as \text and \textbf) should flow like prose, not an indivisible equation.
 function wrapLatexProse(){
   const allowed=new Set(['math','semantics','mrow','mstyle','mtext','mspace','annotation']);
@@ -816,7 +829,7 @@ function insertEquationLine(tex){
 }
 function insertNotation(separateLine=false){
   const tex=currentTex();
-  let text=mode.value==='equation'?tex:mathInsertion(source.value,selection.start,tex,$('display').checked||Boolean(selected.environment));
+  let text=mode.value==='equation'?tex:mathInsertion(source.value,selection.start,tex,!selected.id.startsWith('layout-inline-')&&($('display').checked||Boolean(selected.environment)));
   if(separateLine && mode.value==='equation'){
     insertEquationLine(tex);render();save();dialog.close();source.focus();return;
   }

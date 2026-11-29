@@ -103,3 +103,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 @media print{#preview .markdown-heading{break-after:avoid;page-break-after:avoid}#preview code,#preview pre{color:#111}}
 
 .columns[data-expanded="preview"] .image-controls{display:none!important}
+
+#preview .katex:not(.katex-display .katex):has(.editor-align-baseline) { vertical-align: baseline; }
+#preview .katex:not(.katex-display .katex):has(.editor-align-mathtop) { vertical-align: text-top; }
+#preview .katex:not(.katex-display .katex):has(.editor-align-mathbottom) { vertical-align: text-bottom; }
+#preview .katex:not(.katex-display .katex):has(.editor-align-mathmiddle) { vertical-align: middle; }

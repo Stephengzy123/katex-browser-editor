@@ -996,7 +996,23 @@ function topLevelMathTokens(tex){
   }
   return {markers,relations,rowBreaks,blocks,newlines};
 }
+function unwrapMathSelection(text) {
+  const trimmed = text.trim();
+  const wrappers = [
+    /^\$\$((?:\\[\s\S]|\$(?!\$)|[^\\$])*)\$\$$/,
+    /^\$((?:\\[\s\S]|[^\\$])*)\$$/,
+    /^\\\[((?:\\(?!\])[\s\S]|[^\\])*)\\\]$/,
+    /^\\\(((?:\\(?!\))[\s\S]|[^\\])*)\\\)$/,
+  ];
+  for (const wrapper of wrappers) {
+    const match = wrapper.exec(trimmed);
+    if (match) return match[1].trim();
+  }
+  return trimmed;
+}
+
 function formattingRows(tex){
+  tex = unwrapMathSelection(tex);
   const blocks=topLevelMathTokens(tex).blocks.filter(block=>/^(?:align\*?|aligned|gather\*?|gathered|equation\*?)$/.test(block.name));
   if(blocks.length){
     const rows=[];let start=0;
@@ -1011,7 +1027,7 @@ function formattingRows(tex){
   const rows=[];let start=0;
   for(const {position,length} of breaks){rows.push(tex.slice(start,position));start=position+length;}
   rows.push(tex.slice(start));
-  return rows.map(row=>row.trim()).filter(Boolean);
+  return rows.map(unwrapMathSelection).filter(Boolean);
 }
 function removeTopLevelAlignment(row){
   const markers=new Set(topLevelMathTokens(row).markers);
@@ -1052,9 +1068,8 @@ function choose(id){
   $('notation-help').textContent=selected.help||(helperTab==='format'?'Select source text before opening Format to format only that selection. With no selection, a new block is inserted at the cursor.':'');
   $('alignment-label').hidden=!supportsAlignment(selected);
   $('alignment').value=['layout-gather','layout-gathered'].includes(selected.id)?'center':'relation';
-  let text=source.value.slice(selection.start,selection.end).replace(/^\$\$?([\s\S]*?)\$\$?$/,'$1');
+  let text=unwrapMathSelection(source.value.slice(selection.start,selection.end));
   if(selected.environment){
-    text=text.trim().replace(/^\\\[([\s\S]*)\\\]$/,'$1').trim();
     const environment=/^\\begin\{(align\*?|aligned|gather\*?|gathered|equation\*?|[pbv]?matrix|cases)\}\s*([\s\S]*?)\s*\\end\{\1\}$/.exec(text);
     if(environment&&!supportsAlignment(selected))text=environment[2];
   }

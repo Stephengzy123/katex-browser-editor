@@ -251,7 +251,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 </div>
 <div class="columns" id="columns"><section id="source-panel"><h2 class="panel-heading"><label for="source">LaTeX source</label><button type="button" data-expand="source">Expand</button></h2><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="LaTeX source" placeholder="Type LaTeX here…"></textarea></section><section id="preview-panel"><h2 class="panel-heading"><span>Preview</span><button type="button" data-expand="preview">Expand</button></h2><div id="preview" aria-label="Rendered LaTeX preview"></div><p id="error" role="status"></p></section></div>
 
-<dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section><h3>Appearance</h3><div class="actions"><span>Theme</span><button id="theme" type="button" aria-label="Switch to dark mode">Light</button></div><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math on this tab</label></section><section><h3>Downloads</h3><div class="settings-actions"><button id="download">Download .tex</button><button id="download-pdf" type="button" title="Print the rendered preview using Save as PDF">Download PDF</button></div></section><section><div id="session-menu"><h3>Session backups</h3><div class="session-options"><div class="actions"><button id="export-session" type="button">Export session</button><button id="export-tabs" type="button">Export all tabs</button><button id="import-session" type="button">Import session</button><input id="session-file" type="file" accept=".json,application/json" hidden></div><small id="history-info"></small><p class="hint">Undo/redo history saves automatically. No edit-count cap. Export a session for a portable backup.</p></div></div></section><section class="features-section"><details id="features-help"><summary>Features &amp; help</summary><div id="help">
+<dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section><h3>Appearance</h3><div class="actions"><span>Theme</span><button id="theme" type="button" aria-label="Switch to dark mode">Light</button></div><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math on this tab</label><label class="preview-setting"><input type="checkbox" id="scroll-sync"> Follow source scrolling</label></section><section><h3>Downloads</h3><div class="settings-actions"><button id="download">Download .tex</button><button id="download-pdf" type="button" title="Print the rendered preview using Save as PDF">Download PDF</button></div></section><section><div id="session-menu"><h3>Session backups</h3><div class="session-options"><div class="actions"><button id="export-session" type="button">Export session</button><button id="export-tabs" type="button">Export all tabs</button><button id="import-session" type="button">Import session</button><input id="session-file" type="file" accept=".json,application/json" hidden></div><small id="history-info"></small><p class="hint">Undo/redo history saves automatically. No edit-count cap. Export a session for a portable backup.</p></div></div></section><section class="features-section"><details id="features-help"><summary>Features &amp; help</summary><div id="help">
 <h3>Writing and formatting</h3>
 <p><strong>Equation:</strong> type LaTeX directly, for example <code>\frac{a}{b}</code>, without dollar signs.</p>
 <p><strong>Text + math:</strong> mix plain text with <code>$inline math$</code> or <code>$$display math$$</code>. Also supports <code>\(…\)</code> and <code>\[…\]</code>.</p>
@@ -721,21 +721,27 @@ function markdownMathTokens(text){
   }
   return {text:masked+text.slice(start),tokens,prefix};
 }
-function appendMarkdown(text,parent){
+const previewSourceBlocks = [];
+function mapPreviewBlock(element, start, end) {
+  previewSourceBlocks.push({element, start, end});
+}
+
+function appendMarkdown(text,parent,sourceOffset){
   const protectedMath=markdownMathTokens(text),{tokens,prefix}=protectedMath;
   function restore(value){return value.replace(new RegExp(prefix+'(\\d+)\uE001','g'),(_,index)=>tokens[Number(index)]);}
-  function appendInline(value,target,depth=0){
-    if(depth>16){target.append(document.createTextNode(restore(value)));return;}
+  function appendInline(value,target,depth=0,keepMathTokens=false){
+    const resolveMath = keepMathTokens ? text => text : restore;
+    if(depth>16){target.append(document.createTextNode(resolveMath(value)));return;}
     let buffer='';const flush=()=>{if(buffer){target.append(document.createTextNode(buffer));buffer='';}};
     for(let i=0;i<value.length;){
       if(value.startsWith(prefix,i)){
         const end=value.indexOf('\uE001',i),index=Number(value.slice(i+prefix.length,end));
-        if(end>=0&&tokens[index]!==undefined){buffer+=tokens[index];i=end+1;continue;}
+        if(end>=0&&tokens[index]!==undefined){buffer+=resolveMath(value.slice(i,end+1));i=end+1;continue;}
       }
       if(value[i]==='\\'&&/[`*_{}[\]()#+.!>~-]/.test(value[i+1]||'')){buffer+=value[i+1];i+=2;continue;}
       if(value[i]==='`'){
         const end=value.indexOf('`',i+1);
-        if(end>i+1){flush();const code=document.createElement('code');code.textContent=restore(value.slice(i+1,end));target.append(code);i=end+1;continue;}
+        if(end>i+1){flush();const code=document.createElement('code');code.textContent=resolveMath(value.slice(i+1,end));target.append(code);i=end+1;continue;}
       }
       const marker=['***','___','**','__','*','_','~~'].find(mark=>value.startsWith(mark,i));
       if(marker&&!/\s/.test(value[i+marker.length]||' ')&&!(marker[0]==='_'&&/[\p{L}\p{N}]/u.test(value[i-1]||''))){
@@ -750,8 +756,8 @@ function appendMarkdown(text,parent){
         }
         if(end<value.length){
           flush();let node=document.createElement(marker==='~~'?'s':marker.length>=2?'strong':'em');
-          if(marker.length===3){const emphasis=document.createElement('em');node.append(emphasis);appendInline(value.slice(i+marker.length,end),emphasis,depth+1);}
-          else appendInline(value.slice(i+marker.length,end),node,depth+1);
+          if(marker.length===3){const emphasis=document.createElement('em');node.append(emphasis);appendInline(value.slice(i+marker.length,end),emphasis,depth+1,keepMathTokens);}
+          else appendInline(value.slice(i+marker.length,end),node,depth+1,keepMathTokens);
           target.append(node);i=end+marker.length;continue;
         }
       }
@@ -759,26 +765,65 @@ function appendMarkdown(text,parent){
     }
     flush();
   }
-  const lines=protectedMath.text.split('\n');let plain=[];
-  const flushPlain=()=>{if(plain.length){appendInline(plain.join('\n'),parent);plain=[];}};
+  const lines = protectedMath.text.split('\n');
+  let offset = sourceOffset;
+  const locations = lines.map(line => {
+    const start = offset;
+    offset += restore(line).length + 1;
+    return {start, end: offset - 1};
+  });
+  let plain = [];
+  function flushPlain() {
+    if (!plain.length) return;
+    const formatted = document.createDocumentFragment();
+    appendInline(plain.map(index => lines[index]).join('\n'), formatted, 0, true);
+    const rows = plain.map(() => document.createElement('span'));
+    let row = 0;
+    // Parse emphasis across newlines, then give each source row a scroll target.
+    function distribute(node, ancestors = []) {
+      if (node.nodeType !== Node.TEXT_NODE) {
+        for (const child of node.childNodes) distribute(child, [...ancestors, node]);
+        return;
+      }
+      node.data.split('\n').forEach((part, index) => {
+        if (index) row++;
+        if (!part) return;
+        let target = rows[row];
+        for (const ancestor of ancestors) {
+          const clone = ancestor.cloneNode(false);
+          target.append(clone);
+          target = clone;
+        }
+        target.append(restore(part));
+      });
+    }
+    for (const node of formatted.childNodes) distribute(node);
+    rows.forEach((node, position) => {
+      if (position) parent.append('\n');
+      parent.append(node);
+      const location = locations[plain[position]];
+      mapPreviewBlock(node, location.start, location.end);
+    });
+    plain = [];
+  }
   for(let index=0;index<lines.length;index++){
     const line=lines[index],heading=/^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$/.exec(line);
     if(/^ {0,3}```/.test(line)){
-      flushPlain();const contents=[];while(index+1<lines.length&&!/^ {0,3}```[ \t]*$/.test(lines[index+1]))contents.push(lines[++index]);if(index+1<lines.length)index++;
-      const pre=document.createElement('pre'),code=document.createElement('code');code.textContent=restore(contents.join('\n'));pre.append(code);parent.append(pre);continue;
+      flushPlain();const firstLine=index,contents=[];while(index+1<lines.length&&!/^ {0,3}```[ \t]*$/.test(lines[index+1]))contents.push(lines[++index]);if(index+1<lines.length)index++;
+      const pre=document.createElement('pre'),code=document.createElement('code');code.textContent=restore(contents.join('\n'));pre.append(code);parent.append(pre);mapPreviewBlock(pre,locations[firstLine].start,locations[index].end);continue;
     }
-    if(heading){flushPlain();const node=document.createElement('h'+heading[1].length);node.className='markdown-heading';appendInline(heading[2],node);parent.append(node);continue;}
+    if(heading){flushPlain();const node=document.createElement('h'+heading[1].length);node.className='markdown-heading';appendInline(heading[2],node);parent.append(node);mapPreviewBlock(node,locations[index].start,locations[index].end);continue;}
     const item=/^ {0,3}(?:([-+*])|([0-9]{1,9})[.)])[ \t]+(.+)$/.exec(line);
     if(item){
       flushPlain();const ordered=Boolean(item[2]),list=document.createElement(ordered?'ol':'ul');list.className='markdown-list';if(ordered)list.start=Number(item[2]);
       for(;;){
-        const li=document.createElement('li');appendInline(item[3],li);list.append(li);
+        const li=document.createElement('li');appendInline(item[3],li);list.append(li);mapPreviewBlock(li,locations[index].start,locations[index].end);
         const next=index+1<lines.length?/^ {0,3}(?:([-+*])|([0-9]{1,9})[.)])[ \t]+(.+)$/.exec(lines[index+1]):null;
         if(!next||Boolean(next[2])!==ordered)break;index++;item.splice(0,item.length,...next);
       }
       parent.append(list);continue;
     }
-    plain.push(line);if(index===lines.length-1)flushPlain();
+    plain.push(index);if(index===lines.length-1)flushPlain();
   }
   flushPlain();
 }
@@ -786,7 +831,7 @@ function appendMarkdown(text,parent){
 function renderDocumentImages(text){
   let offset=0;
   for(const marker of imageMarkers(text)){
-    appendMarkdown(text.slice(offset,marker.start),preview);offset=marker.end;
+    appendMarkdown(text.slice(offset,marker.start),preview,offset);offset=marker.end;
     const figure=document.createElement('figure');figure.className='editor-image';figure.dataset.markerStart=String(marker.start);figure.style.width=marker.width+'%';
     const asset=imageAssets[marker.id];
     if(asset){
@@ -800,9 +845,9 @@ function renderDocumentImages(text){
     }else{
       const note=document.createElement('span');note.textContent='Missing image. Import the session containing this image, or remove the marker.';figure.append(note);$('error').textContent='An image is missing from this session.';
     }
-    preview.append(figure);
+    preview.append(figure);mapPreviewBlock(figure,marker.start,marker.end);
   }
-  appendMarkdown(text.slice(offset),preview);
+  appendMarkdown(text.slice(offset),preview,offset);
 }
 $('insert-image').addEventListener('click',()=>{
   if(!sessionReady||importingImage)return;
@@ -914,7 +959,7 @@ function unwrapEquation(value){
 
 function render(){
   const previewScroll=preview.scrollTop;
-  $('error').textContent=''; preview.replaceChildren();
+  $('error').textContent=''; preview.replaceChildren();previewSourceBlocks.length=0;
   preview.dataset.fullSize=String($('full-size-math').checked);
   if(source.value.trim()){
     try{
@@ -1154,6 +1199,69 @@ $('download-pdf').addEventListener('click',async()=>{
   finally{preparingPdf=false;$('download-pdf').disabled=false;}
 });
 $('full-size-math').addEventListener('change',()=>{render();save();});
+const scrollSync = $('scroll-sync');
+const scrollSyncKey = 'local-katex-editor:scroll-sync';
+try {
+  scrollSync.checked = localStorage.getItem(scrollSyncKey) === 'true';
+} catch {}
+
+scrollSync.addEventListener('change', () => {
+  try {
+    localStorage.setItem(scrollSyncKey, String(scrollSync.checked));
+  } catch {}
+});
+
+function revealEditedBlock() {
+  const caret = source.selectionEnd;
+  const block = mode.value === 'equation'
+    ? preview.querySelector('.katex-display')
+    : previewSourceBlocks.findLast(({start, end}) => start <= caret && caret <= end)?.element;
+  if (!block) return;
+
+  const viewport = preview.getBoundingClientRect();
+  const displayMath = block.querySelector('.katex-display');
+  const rectangles = [...(displayMath || block).getClientRects()];
+  if (!rectangles.length) return;
+  const top = Math.min(...rectangles.map(rect => rect.top)) - viewport.top;
+  const bottom = Math.max(...rectangles.map(rect => rect.bottom)) - viewport.top;
+  const margin = 12;
+  if (bottom - top > preview.clientHeight - 2 * margin || top < margin) {
+    preview.scrollTop += top - margin;
+  } else if (bottom > preview.clientHeight - margin) {
+    preview.scrollTop += bottom - preview.clientHeight + margin;
+  }
+}
+
+let scrollSyncFrame = 0;
+let followCaret = false;
+function queueScrollSync(fromInput = false) {
+  if (!scrollSync.checked) return;
+  followCaret ||= fromInput;
+  if (scrollSyncFrame) return;
+  scrollSyncFrame = requestAnimationFrame(() => {
+    scrollSyncFrame = 0;
+    const trackCaret = followCaret;
+    followCaret = false;
+    if (!scrollSync.checked || !source.clientHeight || !preview.clientHeight) return;
+    if (trackCaret) {
+      revealEditedBlock();
+      return;
+    }
+
+    const sourceRange = source.scrollHeight - source.clientHeight;
+    const previewRange = preview.scrollHeight - preview.clientHeight;
+    if (sourceRange <= 0 || previewRange <= 0) return;
+    const progress = Math.min(1, Math.max(0, source.scrollTop / sourceRange));
+    const target = progress * previewRange;
+    const tolerance = Math.min(preview.clientHeight * 0.35, previewRange * 0.25);
+    if (progress === 0 || progress === 1 || Math.abs(target - preview.scrollTop) > tolerance) {
+      preview.scrollTop = target;
+    }
+  });
+}
+source.addEventListener('scroll', () => queueScrollSync());
+source.addEventListener('input', () => queueScrollSync(true));
+
 for(const button of document.querySelectorAll('[data-expand]'))button.addEventListener('click',()=>{
   const columns=$('columns'),panel=button.dataset.expand;
   if(columns.dataset.expanded===panel)delete columns.dataset.expanded;else columns.dataset.expanded=panel;

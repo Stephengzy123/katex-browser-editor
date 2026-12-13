@@ -494,7 +494,9 @@ function renderFiles() {
     options.textContent = '…';
     options.title = 'Manage '+item.name;
     options.setAttribute('aria-label',options.title);
-    options.onclick = () => editFile(item);
+    options.setAttribute('aria-haspopup','menu');
+    options.onclick = event => showFileMenu(event,item,button.onclick);
+    line.oncontextmenu = options.onclick;
     line.append(button);
     if (fileView==='trash') {
       button.textContent = (folder?'Folder · ':'')+item.name;
@@ -502,10 +504,7 @@ function renderFiles() {
       const restore = document.createElement('button');
       restore.textContent = 'Restore';
       restore.onclick = () => restoreItem(item);
-      options.textContent = 'Delete';
-      options.title = 'Delete forever';
-      options.setAttribute('aria-label','Delete forever '+item.name);
-      options.onclick = () => purgeItem(item);
+
       line.append(restore);
     } else {
       if (!folder) {
@@ -513,11 +512,7 @@ function renderFiles() {
         star.textContent = item.starred?'★':'☆';
         star.title = (item.starred?'Unstar ':'Star ')+item.name;
         star.setAttribute('aria-label',star.title);
-        star.onclick = () => {
-          item.starred = !item.starred;
-          save();
-          renderFiles();
-        };
+        star.onclick = () => toggleStar(item);
         line.append(star);
       }
       if (fileView==='all') {
@@ -559,7 +554,123 @@ function renderFiles() {
 
 }
 
-$('make-folder').onclick = () => editFile({id:crypto.randomUUID(),name:'',parent:null});
+const fileMenu = $('file-menu');
+function closeFileMenu() {
+  fileMenu.hidden = true;
+  fileMenu.replaceChildren();
+}
+function newFolder(parent=null) {
+  editFile({id:crypto.randomUUID(),name:'',parent});
+}
+function revealFolder(parent) {
+  fileView = 'all';
+  $('find-file').value = '';
+  const folder = folders.find(group=>group.id===parent);
+  if (folder) {
+    for (const group of [...folderPath(folder),folder]) group.collapsed = false;
+  }
+}
+function showFileMenu(event,item=null,open=null) {
+  event.preventDefault();
+  event.stopPropagation();
+  closeFileMenu();
+  const anchor = event.currentTarget;
+  const rect = anchor.getBoundingClientRect();
+  const pointer = event.type==='contextmenu' && (event.clientX || event.clientY);
+  const x = pointer ? event.clientX : rect.left;
+  const y = pointer ? event.clientY : rect.bottom;
+  function action(label,run,disabled=false) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = disabled;
+    button.role = 'menuitem';
+    button.onclick = () => {
+      closeFileMenu();
+      run();
+    };
+    fileMenu.append(button);
+  }
+  if (item && inTrash(item)) {
+    action('Restore',()=>restoreItem(item));
+    action('Delete forever…',()=>purgeItem(item));
+  } else {
+    const full = openTabs().length>=10;
+    if (item?.session) {
+      action('Open',open,item.closed && full);
+      action(item.starred?'Unstar':'Star',()=>toggleStar(item));
+      action('Duplicate',()=>{
+        captureActiveTab();
+        revealFolder(item.parent);
+        addTab(structuredClone(item.session),item.name+' copy',item.parent,item.history);
+      },full);
+    } else {
+      const parent = item?.id ?? null;
+      action('New document',()=>{
+        revealFolder(parent);
+        addTab(null,null,parent);
+      },full);
+      action(item?'New subfolder…':'New folder…',()=>newFolder(parent));
+      if (item) action(item.collapsed?'Expand':'Collapse',open);
+      else {
+        action('Workspace history…',()=>editFile(null));
+        action('Storage…',()=>$('usage').click());
+      }
+    }
+    if (item) {
+      action('Rename…',()=>{
+        editFile(item);
+        $('file-name').select();
+      });
+      action('Move to…',()=>{
+        editFile(item);
+        $('destination').focus();
+      });
+      action('History…',()=>{
+        editFile(item);
+        $('keep-history').focus();
+      });
+      action('Move to Trash',()=>{
+        trashItem(item);
+        renderTabs();
+        save();
+      });
+    }
+  }
+  fileMenu.hidden = false;
+  fileMenu.style.left = Math.max(4,Math.min(x,innerWidth-fileMenu.offsetWidth-6))+'px';
+  fileMenu.style.top = Math.max(4,Math.min(y,innerHeight-fileMenu.offsetHeight-6))+'px';
+  fileMenu.querySelector('button:enabled').focus({preventScroll:true});
+  fileMenu.onkeydown = key => {
+    if (key.key==='Escape' || key.key==='Tab') {
+      closeFileMenu();
+      (anchor.closest('button') || anchor.querySelector('button:enabled') || $('show-files')).focus({preventScroll:true});
+      return;
+    }
+    const buttons = Array.from(fileMenu.querySelectorAll('button:enabled'));
+    const index = buttons.indexOf(document.activeElement);
+    const keys = {ArrowDown:index+1,ArrowUp:index-1,Home:0,End:buttons.length-1};
+    if (!Object.hasOwn(keys,key.key)) return;
+    key.preventDefault();
+    buttons[(keys[key.key]+buttons.length)%buttons.length].focus();
+  };
+}
+function toggleStar(item) {
+  item.starred = !item.starred;
+  save();
+  renderFiles();
+}
+$('files').addEventListener('contextmenu',event=>{
+  if (!event.target.closest('input,button')) showFileMenu(event);
+});
+document.addEventListener('pointerdown',event=>{
+  if (!fileMenu.hidden && !fileMenu.contains(event.target)) closeFileMenu();
+});
+window.addEventListener('resize',closeFileMenu);
+window.addEventListener('blur',closeFileMenu);
+$('tree').addEventListener('scroll',closeFileMenu);
+$('make-folder').onclick = () => newFolder();
+
 $('file-defaults').onclick = () => editFile(null);
 $('cancel-file').onclick = () => $('file-dialog').close();
 function editFile(item) {
@@ -599,7 +710,10 @@ function editFile(item) {
       item.parent = destination.value || null;
       item.history = history.value;
       if (item.session) item.session.name = item.name;
-      if (creating) folders.push(item);
+      if (creating) {
+        revealFolder(item.parent);
+        folders.push(item);
+      }
     } else defaultHistory = history.value==='on';
     finish();
   };
@@ -675,13 +789,13 @@ function switchTab(id){
   if(!sessionReady||composing||id===activeTabId||!workspaceTabs.some(tab=>tab.id===id))return;
   captureActiveTab();const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';activeTabId=id;restoreTab(activeTab(),theme);save();$('status').textContent='';
 }
-function addTab(session=null,name=null){
+function addTab(session=null,name=null,parent=null,history='inherit'){
   if(!sessionReady||openTabs().length>=10){$('status').textContent='You can keep up to 10 tabs. Close a tab before adding another.';return false;}
   captureActiveTab();
   let number=1;while(workspaceTabs.some(tab=>tab.name==='Untitled '+number))number++;
   const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';
   const value=session?normalizeSession(session):{format:sessionFormat,version:2,source:'',base:{source:'',start:0,end:0,direction:'none'},edits:[],index:0,mode:mode.value,theme,fullSizeMath:true,images:Object.create(null)};
-  const tab={id:crypto.randomUUID(),name:normalizedName(name||value.name,'Untitled '+number),session:value,view:{}};workspaceTabs.push(tab);activeTabId=tab.id;restoreTab(tab,theme);save();source.focus();return true;
+  const tab={id:crypto.randomUUID(),parent,history,name:normalizedName(name||value.name,'Untitled '+number),session:value,view:{}};workspaceTabs.push(tab);activeTabId=tab.id;restoreTab(tab,theme);save();source.focus();return true;
 }
 $('new-tab').addEventListener('click',()=>addTab());
 $('rename-form').addEventListener('submit',event=>{

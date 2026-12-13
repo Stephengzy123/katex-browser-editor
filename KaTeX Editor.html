@@ -307,6 +307,14 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #storage-files summary{cursor:pointer}
 #storage-files summary .storage-row{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}
 #storage-files details>.storage-row{padding-left:24px;font-size:14px}
+#file-menu{
+  position:fixed;z-index:20;background:inherit;color:inherit;min-width:180px;
+  max-height:calc(100dvh - 12px);overflow:auto;border:1px solid #8886;
+  border-radius:7px;padding:4px;box-shadow:0 5px 20px #0003;font-size:14px
+}
+#file-menu button{display:block;width:100%;text-align:left;color:inherit;background:transparent;border:0;border-radius:4px;padding:7px 12px}
+#file-menu button:enabled:hover,#file-menu button:focus{background:#7899cc38;outline:none}
+#file-menu button:disabled{opacity:.5;cursor:default}
 </style></head><body>
 <h1>KaTeX editor</h1><p id="editor-update" role="status" hidden><span id="update-message">A new editor version is available.</span> <button id="update-now">Update now</button> <button id="download-update">Download copy</button> <button id="update-later">Later</button></p>
 <aside id="files" hidden>
@@ -319,6 +327,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button></div>
 <div id="root-drop">Workspace root</div><div id="tree"></div><button id="usage" aria-haspopup="dialog">Workspace storage ›</button>
 </aside>
+<div id="file-menu" role="menu" aria-label="File actions" hidden></div>
 <dialog id="storage-dialog" aria-labelledby="storage-title">
 <div class="dialog-head"><h2 id="storage-title">Workspace storage</h2><button id="close-storage">Close</button></div>
 <div id="storage-summary"></div>
@@ -364,7 +373,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <p>In Text + math mode, use <code>**bold**</code>, <code>*italic*</code> or <code>_italic_</code>, <code>~~strikethrough~~</code>, and backticks for inline code. Start a line with <code>#</code>, <code>##</code> or <code>###</code> for a heading, <code>- </code> for a bullet, or <code>1. </code> for a numbered list. Triple backticks make a code block.</p>
 <p>Math inside its delimiters keeps its LaTeX syntax. HTML, links and external Markdown images stay literal text; use Insert image for local images. PDF exports show the formatted result; source downloads preserve what you typed.</p>
 <h3>Tabs and editing</h3>
-<p>Open up to <strong>10 tabs</strong> at once. Closing a tab keeps the document in Files. Drag documents and folders onto a folder or Workspace root, or use … to move them. Star documents for quick access. Trash keeps deleted items until you permanently delete them. New documents start at the root, each with its own source, images, mode and undo/redo history. Use the pencil on a tab to rename it. That name is used for downloads and suggested as the PDF filename.</p>
+<p>Open up to <strong>10 tabs</strong> at once. Closing a tab keeps the document in Files. Drag documents and folders onto a folder or Workspace root, or use … to move them. Right-click a document or folder for actions, or empty space in Files to create at the root. Star documents for quick access. Trash keeps deleted items until you permanently delete them. New documents start at the root, each with its own source, images, mode and undo/redo history. Use the pencil on a tab to rename it. That name is used for downloads and suggested as the PDF filename.</p>
 <p><strong>Undo/redo:</strong> Cmd-Z / Cmd-Shift-Z on Mac; Ctrl-Z / Ctrl-Shift-Z or Ctrl-Y elsewhere. New edits replace the redo branch. History saves across reloads in this browser, subject to available browser storage. There is no edit-count cap.</p>
 <p>Expand either panel for more room. The preview scrolls internally. It follows the source box height as it grows or shrinks, with the default preview height as its minimum and a page-height limit. Long text-only LaTeX wraps; PDF export fits wide equations to the page.</p>
 <h3>Images</h3>
@@ -873,7 +882,9 @@ function renderFiles() {
     options.textContent = '…';
     options.title = 'Manage '+item.name;
     options.setAttribute('aria-label',options.title);
-    options.onclick = () => editFile(item);
+    options.setAttribute('aria-haspopup','menu');
+    options.onclick = event => showFileMenu(event,item,button.onclick);
+    line.oncontextmenu = options.onclick;
     line.append(button);
     if (fileView==='trash') {
       button.textContent = (folder?'Folder · ':'')+item.name;
@@ -881,10 +892,7 @@ function renderFiles() {
       const restore = document.createElement('button');
       restore.textContent = 'Restore';
       restore.onclick = () => restoreItem(item);
-      options.textContent = 'Delete';
-      options.title = 'Delete forever';
-      options.setAttribute('aria-label','Delete forever '+item.name);
-      options.onclick = () => purgeItem(item);
+
       line.append(restore);
     } else {
       if (!folder) {
@@ -892,11 +900,7 @@ function renderFiles() {
         star.textContent = item.starred?'★':'☆';
         star.title = (item.starred?'Unstar ':'Star ')+item.name;
         star.setAttribute('aria-label',star.title);
-        star.onclick = () => {
-          item.starred = !item.starred;
-          save();
-          renderFiles();
-        };
+        star.onclick = () => toggleStar(item);
         line.append(star);
       }
       if (fileView==='all') {
@@ -938,7 +942,123 @@ function renderFiles() {
 
 }
 
-$('make-folder').onclick = () => editFile({id:crypto.randomUUID(),name:'',parent:null});
+const fileMenu = $('file-menu');
+function closeFileMenu() {
+  fileMenu.hidden = true;
+  fileMenu.replaceChildren();
+}
+function newFolder(parent=null) {
+  editFile({id:crypto.randomUUID(),name:'',parent});
+}
+function revealFolder(parent) {
+  fileView = 'all';
+  $('find-file').value = '';
+  const folder = folders.find(group=>group.id===parent);
+  if (folder) {
+    for (const group of [...folderPath(folder),folder]) group.collapsed = false;
+  }
+}
+function showFileMenu(event,item=null,open=null) {
+  event.preventDefault();
+  event.stopPropagation();
+  closeFileMenu();
+  const anchor = event.currentTarget;
+  const rect = anchor.getBoundingClientRect();
+  const pointer = event.type==='contextmenu' && (event.clientX || event.clientY);
+  const x = pointer ? event.clientX : rect.left;
+  const y = pointer ? event.clientY : rect.bottom;
+  function action(label,run,disabled=false) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = disabled;
+    button.role = 'menuitem';
+    button.onclick = () => {
+      closeFileMenu();
+      run();
+    };
+    fileMenu.append(button);
+  }
+  if (item && inTrash(item)) {
+    action('Restore',()=>restoreItem(item));
+    action('Delete forever…',()=>purgeItem(item));
+  } else {
+    const full = openTabs().length>=10;
+    if (item?.session) {
+      action('Open',open,item.closed && full);
+      action(item.starred?'Unstar':'Star',()=>toggleStar(item));
+      action('Duplicate',()=>{
+        captureActiveTab();
+        revealFolder(item.parent);
+        addTab(structuredClone(item.session),item.name+' copy',item.parent,item.history);
+      },full);
+    } else {
+      const parent = item?.id ?? null;
+      action('New document',()=>{
+        revealFolder(parent);
+        addTab(null,null,parent);
+      },full);
+      action(item?'New subfolder…':'New folder…',()=>newFolder(parent));
+      if (item) action(item.collapsed?'Expand':'Collapse',open);
+      else {
+        action('Workspace history…',()=>editFile(null));
+        action('Storage…',()=>$('usage').click());
+      }
+    }
+    if (item) {
+      action('Rename…',()=>{
+        editFile(item);
+        $('file-name').select();
+      });
+      action('Move to…',()=>{
+        editFile(item);
+        $('destination').focus();
+      });
+      action('History…',()=>{
+        editFile(item);
+        $('keep-history').focus();
+      });
+      action('Move to Trash',()=>{
+        trashItem(item);
+        renderTabs();
+        save();
+      });
+    }
+  }
+  fileMenu.hidden = false;
+  fileMenu.style.left = Math.max(4,Math.min(x,innerWidth-fileMenu.offsetWidth-6))+'px';
+  fileMenu.style.top = Math.max(4,Math.min(y,innerHeight-fileMenu.offsetHeight-6))+'px';
+  fileMenu.querySelector('button:enabled').focus({preventScroll:true});
+  fileMenu.onkeydown = key => {
+    if (key.key==='Escape' || key.key==='Tab') {
+      closeFileMenu();
+      (anchor.closest('button') || anchor.querySelector('button:enabled') || $('show-files')).focus({preventScroll:true});
+      return;
+    }
+    const buttons = Array.from(fileMenu.querySelectorAll('button:enabled'));
+    const index = buttons.indexOf(document.activeElement);
+    const keys = {ArrowDown:index+1,ArrowUp:index-1,Home:0,End:buttons.length-1};
+    if (!Object.hasOwn(keys,key.key)) return;
+    key.preventDefault();
+    buttons[(keys[key.key]+buttons.length)%buttons.length].focus();
+  };
+}
+function toggleStar(item) {
+  item.starred = !item.starred;
+  save();
+  renderFiles();
+}
+$('files').addEventListener('contextmenu',event=>{
+  if (!event.target.closest('input,button')) showFileMenu(event);
+});
+document.addEventListener('pointerdown',event=>{
+  if (!fileMenu.hidden && !fileMenu.contains(event.target)) closeFileMenu();
+});
+window.addEventListener('resize',closeFileMenu);
+window.addEventListener('blur',closeFileMenu);
+$('tree').addEventListener('scroll',closeFileMenu);
+$('make-folder').onclick = () => newFolder();
+
 $('file-defaults').onclick = () => editFile(null);
 $('cancel-file').onclick = () => $('file-dialog').close();
 function editFile(item) {
@@ -978,7 +1098,10 @@ function editFile(item) {
       item.parent = destination.value || null;
       item.history = history.value;
       if (item.session) item.session.name = item.name;
-      if (creating) folders.push(item);
+      if (creating) {
+        revealFolder(item.parent);
+        folders.push(item);
+      }
     } else defaultHistory = history.value==='on';
     finish();
   };
@@ -1054,13 +1177,13 @@ function switchTab(id){
   if(!sessionReady||composing||id===activeTabId||!workspaceTabs.some(tab=>tab.id===id))return;
   captureActiveTab();const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';activeTabId=id;restoreTab(activeTab(),theme);save();$('status').textContent='';
 }
-function addTab(session=null,name=null){
+function addTab(session=null,name=null,parent=null,history='inherit'){
   if(!sessionReady||openTabs().length>=10){$('status').textContent='You can keep up to 10 tabs. Close a tab before adding another.';return false;}
   captureActiveTab();
   let number=1;while(workspaceTabs.some(tab=>tab.name==='Untitled '+number))number++;
   const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';
   const value=session?normalizeSession(session):{format:sessionFormat,version:2,source:'',base:{source:'',start:0,end:0,direction:'none'},edits:[],index:0,mode:mode.value,theme,fullSizeMath:true,images:Object.create(null)};
-  const tab={id:crypto.randomUUID(),name:normalizedName(name||value.name,'Untitled '+number),session:value,view:{}};workspaceTabs.push(tab);activeTabId=tab.id;restoreTab(tab,theme);save();source.focus();return true;
+  const tab={id:crypto.randomUUID(),parent,history,name:normalizedName(name||value.name,'Untitled '+number),session:value,view:{}};workspaceTabs.push(tab);activeTabId=tab.id;restoreTab(tab,theme);save();source.focus();return true;
 }
 $('new-tab').addEventListener('click',()=>addTab());
 $('rename-form').addEventListener('submit',event=>{
@@ -1978,7 +2101,7 @@ setHelperTab('notation');render();initializeSession();
   window.addEventListener('resize',hide);
   window.addEventListener('scroll',hide);
 })();
-</script><script data-build="8" data-digest="d9d49da6bf0353553b108b8f8b98043d5d41b478c77b21cbb6ef928f76bca6d0">(() => {
+</script><script data-build="9" data-digest="1865c55d6cb6f84394f5e5d1f5cda0413c934277bcd773302d5805f96ba36be4">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

@@ -176,3 +176,11 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #storage-files summary{cursor:pointer}
 #storage-files summary .storage-row{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}
 #storage-files details>.storage-row{padding-left:24px;font-size:14px}
+#file-menu{
+  position:fixed;z-index:20;background:inherit;color:inherit;min-width:180px;
+  max-height:calc(100dvh - 12px);overflow:auto;border:1px solid #8886;
+  border-radius:7px;padding:4px;box-shadow:0 5px 20px #0003;font-size:14px
+}
+#file-menu button{display:block;width:100%;text-align:left;color:inherit;background:transparent;border:0;border-radius:4px;padding:7px 12px}
+#file-menu button:enabled:hover,#file-menu button:focus{background:#7899cc38;outline:none}
+#file-menu button:disabled{opacity:.5;cursor:default}

@@ -134,10 +134,6 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 
 :root{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}
-:root[data-theme="dark"] body{background:#181818;color:#eee}
-:root[data-theme="dark"] textarea,:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] button,:root[data-theme="dark"] dialog{background:#242424;color:#eee;border-color:#666}
-:root[data-theme="dark"] #preview,:root[data-theme="dark"] #formula-preview{border-color:#666}
-:root[data-theme="dark"] .hint,:root[data-theme="dark"] #status{color:#bbb}
 :root[data-theme="dark"] #error,:root[data-theme="dark"] #formula-error{color:#ff9292}
 :root[data-theme="dark"] :focus-visible{outline-color:#8abfff}
 
@@ -368,6 +364,99 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 
 #preview[data-font="serif"]{font-family:KaTeX_Main,"Times New Roman",serif}
 #preview .markdown-small{display:block;font-size:.8em}
+
+@media screen {
+  :root {
+    --canvas:#f7f8fa;
+    --surface:#fff;
+    --ink:#202631;
+    --muted:#586475;
+    --edge:#cfd5de;
+    --hover:#edf1f6;
+    --accent:#305ca4;
+    --selected:#e6effe;
+    --ring:#4174c3;
+    --action:#315da5;
+    --action-hover:#254b8a;
+    --danger:#ad3030;
+  }
+  :root[data-theme="dark"] {
+    --canvas:#17191e;
+    --surface:#21242b;
+    --ink:#eef1f6;
+    --muted:#b2bccb;
+    --edge:#454c59;
+    --hover:#303744;
+    --accent:#accbff;
+    --selected:#263c5c;
+    --ring:#92bcff;
+    --action:#3967b0;
+    --action-hover:#4373bd;
+    --danger:#ffaaaa;
+  }
+  :root body{background:var(--canvas);color:var(--ink)}
+  body>h1{font-size:22px;letter-spacing:-.5px;margin-bottom:14px}
+  :root :where(button,select,input:not([type=checkbox],[type=range],[type=file]),textarea,dialog,#preview,#formula-preview){
+    color:var(--ink);background-color:var(--surface);border:1px solid var(--edge);border-radius:6px;
+  }
+  :root :where(button,select){font-size:14px;font-weight:500}
+  :root :is(input[type=checkbox],input[type=range]){accent-color:var(--action)}
+  :root :is(.hint,#status,#editor-info,#usage,#tab-count){color:var(--muted);opacity:1}
+  :root :is(button,select):disabled{opacity:.55;cursor:default}
+  :root :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+  :root dialog{border-radius:12px;box-shadow:0 12px 48px #0002;font-size:14px}
+  dialog::backdrop{background:#11192766}
+  :root :is(#source,#preview,#formula-preview){border-color:var(--edge);border-radius:9px}
+  :root :is(#source,#preview){padding:16px}
+  #usage{border-radius:0}
+  #new-tab{font-weight:600}
+  #source{display:block}
+  .toolbar{gap:8px;font-size:14px;margin:0 0 18px}
+  .toolbar label{margin-left:6px;color:var(--muted)}
+  .tab-bar{font-size:14px;margin-bottom:12px}
+  #open-settings{font-size:18px;line-height:1;padding:6px}
+  #tab-count{font-size:13px}
+  .document-tab{border-radius:7px;border-color:var(--edge);background:var(--surface)}
+  .document-tabs .document-tab button{border-radius:6px;color:var(--muted)}
+  .document-tab[data-active=true]{background:var(--selected);border-color:var(--ring)}
+  .document-tabs .document-tab[data-active=true] button{color:var(--accent)}
+  [role=tab][aria-selected=true]{font-weight:600;text-decoration:none}
+  .document-tabs button:focus-visible{outline-offset:-2px}
+  .columns .panel-heading{font-size:15px;min-height:30px}
+  .panel-heading button{min-height:28px;font-size:13px}
+  #zoom button{background:var(--surface);border-color:var(--edge);border-radius:0;min-width:28px}
+  #zoom #zoom-level{min-width:52px;border-inline:0}
+  #zoom #smaller{border-radius:6px 0 0 6px}
+  #zoom #larger{border-radius:0 6px 6px 0}
+  #files,#file-menu,#suggestions{background:var(--surface);border-color:var(--edge)}
+  #files{gap:12px}
+  #files>.file-row strong{font-size:17px}
+  #file-views button,#settings-dialog button{border-color:var(--edge);border-radius:6px}
+  #file-views [aria-pressed=true],#tree button[aria-current=true],#suggestions [aria-selected=true]{
+    background:var(--selected);color:var(--accent);font-weight:600
+  }
+  #file-views button[aria-pressed=true]{border-color:var(--ring)}
+  #tree button,#file-menu button,#suggestions button{border:0;border-radius:5px;background-color:transparent}
+  #root-drop{color:var(--muted)}
+  #remove-file,#trash-delete{color:var(--danger)}
+  :root button:enabled:hover,#zoom button:enabled:hover,#tree button:hover,#file-menu button:hover,#suggestions button:hover{
+    background-color:var(--hover)
+  }
+  #insert,#confirm-image,#file-form button:last-child,#rename-form button:last-child{
+    color:white;background:var(--action);border-color:var(--action)
+  }
+  :is(#insert,#confirm-image,#file-form button:last-child,#rename-form button:last-child):enabled:hover{
+    background:var(--action-hover)
+  }
+}
+@media screen and (max-width:700px) {
+  .tab-bar{gap:6px}
+  .document-tabs{order:1;flex-basis:100%}
+  .document-tabs:empty{display:none}
+  #new-tab{margin-left:auto}
+  .toolbar label{margin-left:0}
+  #files{box-shadow:6px 0 24px #0002}
+}
 </style></head><body>
 <h1>KaTeX editor</h1><p id="editor-update" role="status" hidden><span id="update-message">A new editor version is available.</span> <button id="update-now">Update now</button> <button id="download-update">Download copy</button> <button id="update-later">Later</button></p>
 <aside id="files" hidden>
@@ -2437,7 +2526,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="23" data-digest="a5209e61ce853b6174fc1e14914911e90ba4ca74a30dc8281d74925c7f2fe3c4">(() => {
+</script><script data-build="25" data-digest="b5cdf4a4696d820a06fda48ffd084eb6494453a546bb4e274eb8c9112553137f">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

@@ -524,8 +524,15 @@ async function initializeSession(){
   }
   sessionReady=true;source.disabled=false;render();historyStatus();renderTabs();save();
 }
+let saveSequence=0;
 function save(){
   if(!sessionReady)return;
+  const sequence=++saveSequence;
+  $('save-state').textContent='Saving…';
+  function saved(){
+    if(sequence===saveSequence) $('save-state').textContent='Saved locally';
+    return true;
+  }
   const workspace=workspaceData(),value=workspace.tabs.find(tab=>tab.id===activeTabId).session;
   measureWorkspace(workspace);
   try{localStorage.setItem(storageKey,JSON.stringify({source:value.source,mode:value.mode}));localStorage.setItem(themeKey,workspace.theme);}catch{}
@@ -533,13 +540,14 @@ function save(){
   try{localStorage.setItem(workspaceKey,JSON.stringify(workspace));}catch{}
   try{localStorage.setItem(sessionKey,JSON.stringify(value));}catch{}
   const failed=()=>{
+    if(sequence===saveSequence) $('save-state').textContent='Save failed';
     $('status').textContent='Could not save tabs locally. Export the workspace to keep a backup.';
     return false;
   };
   try {
-    if(sessionDatabase) return persistQueue=writeDatabase(workspace,value).then(()=>true,failed);
+    if(sessionDatabase) return persistQueue=writeDatabase(workspace,value).then(saved,failed);
     localStorage.setItem(workspaceKey,JSON.stringify(workspace));
-    return true;
+    return saved();
   } catch {return failed();}
 }
 

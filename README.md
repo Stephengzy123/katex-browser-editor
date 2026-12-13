@@ -106,7 +106,7 @@ Open **Files** to find saved documents. Existing tabs migrate to the workspace r
 
 **Recent** shows the most recently opened documents first. Click the star beside a document to add it to **Starred**. Use **… → Move to Trash** to remove a document or folder from the tree. **Trash** retains these items in local storage and workspace backups until you restore or permanently delete them. Restoring a folder brings back its contents. Documents return to their original folder when available, otherwise to the root.
 
-**Files → History** sets the default for saving undo history across reloads. Documents inherit the nearest folder setting unless overridden. Turning persistence off removes saved undo history while keeping the current text and in-memory undo. The size indicator estimates the serialized workspace, excluding browser overhead and recovery copies.
+**Files → Defaults** controls saved undo history and whether the preview follows source scrolling. Both can be overridden for folders and documents via **…**. Documents inherit the nearest folder setting unless overridden. Turning persistence off removes saved undo history while keeping the current text and in-memory undo. The size indicator estimates the serialized workspace, excluding browser overhead and recovery copies.
 There is no application-imposed edit-count cap, but browser storage limits still apply.
 
 Browser storage is not a permanent backup. Clearing browser data, using a different browser profile, or moving the editor may make saved work unavailable. Export JSON backups regularly.

@@ -197,3 +197,23 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 .trash-choice{padding:6px 2px;border-radius:4px}
 .trash-choice:hover,.trash-choice:has(:checked){background:#7899cc26}
 .trash-choice span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+@media screen {
+  body:has(#columns[data-expanded="preview"]:not([hidden])){
+    display:flex;
+    flex-direction:column;
+    height:calc(100dvh - 48px);
+  }
+  #columns[data-expanded="preview"]{min-height:160px;flex:1 0 160px;grid-template-rows:minmax(0,1fr)}
+  #columns[data-expanded="preview"] #preview-panel{
+    display:grid;
+    min-height:0;grid-template-rows:auto minmax(120px,1fr) auto;
+  }
+  #columns[data-expanded="preview"] #preview{
+    height:100%!important;
+    min-height:0;
+    max-height:none;
+    resize:none;
+  }
+  #columns[data-expanded="preview"] #error:empty{display:none}
+}

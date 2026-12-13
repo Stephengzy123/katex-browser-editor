@@ -2475,6 +2475,7 @@ setHelperTab('notation');render();initializeSession();
     hide();
     const command = '\\'+name;
     const text = command+suffix;
+    if (source.value.slice(start,source.selectionEnd)===text) return;
     replaceSource(text,start,source.selectionEnd);
     const fields = [];
     for (let i=0;i<suffix.length;i++) {
@@ -2525,10 +2526,11 @@ setHelperTab('notation');render();initializeSession();
     start = offset-match[1].length-1;
     if (mode.value==='document' && !inMathAt(source.value,start)) return;
     const prefix = match[1];
-    // A complete command can still be the prefix of a longer one (e.g. in → int).
-    matches = commands.filter(name =>
-      name.startsWith(prefix) && (name!==prefix || Object.hasOwn(variants,name))
-    ).flatMap(name=>{
+    const candidates = commands.filter(name=>name.startsWith(prefix) && name!==prefix);
+    if (commands.includes(prefix) && (candidates.length || Object.hasOwn(variants,prefix))) {
+      candidates.unshift(prefix);
+    }
+    matches = candidates.flatMap(name=>{
       if (variants[name]) return variants[name].map(option=>({name,...option}));
       const sample = examples[name] || '';
       const suffix = sample.startsWith('{') ? sample.replace(/\{[^}]*\}/g,'{}') : '';
@@ -2618,7 +2620,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="28" data-digest="00fadc052f1cb4c02d9a90e39b958ec683486ac1c8f95fb8fee7e6a4fa3e006d">(() => {
+</script><script data-build="29" data-digest="c60caeab5247aeafef05517512367b73e477b8235307e00c1eb2afee69f81e6c">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

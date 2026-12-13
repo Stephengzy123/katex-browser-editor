@@ -171,6 +171,7 @@
     hide();
     const command = '\\'+name;
     const text = command+suffix;
+    if (source.value.slice(start,source.selectionEnd)===text) return;
     replaceSource(text,start,source.selectionEnd);
     const fields = [];
     for (let i=0;i<suffix.length;i++) {
@@ -221,10 +222,11 @@
     start = offset-match[1].length-1;
     if (mode.value==='document' && !inMathAt(source.value,start)) return;
     const prefix = match[1];
-    // A complete command can still be the prefix of a longer one (e.g. in → int).
-    matches = commands.filter(name =>
-      name.startsWith(prefix) && (name!==prefix || Object.hasOwn(variants,name))
-    ).flatMap(name=>{
+    const candidates = commands.filter(name=>name.startsWith(prefix) && name!==prefix);
+    if (commands.includes(prefix) && (candidates.length || Object.hasOwn(variants,prefix))) {
+      candidates.unshift(prefix);
+    }
+    matches = candidates.flatMap(name=>{
       if (variants[name]) return variants[name].map(option=>({name,...option}));
       const sample = examples[name] || '';
       const suffix = sample.startsWith('{') ? sample.replace(/\{[^}]*\}/g,'{}') : '';

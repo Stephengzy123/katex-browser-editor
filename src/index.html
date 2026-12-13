@@ -137,7 +137,11 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <button data-view="stars">Starred</button><button data-view="trash">Trash</button>
 </div>
 <input id="find-file" type="search" placeholder="Search documents" aria-label="Search documents">
-<div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button></div>
+<div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button><button id="trash-select" hidden>Select</button></div>
+<div id="trash-actions" hidden>
+<div class="file-row"><label><input type="checkbox" id="trash-all"> Select all</label><span id="trash-count" role="status"></span></div>
+<div class="file-row"><button id="trash-restore">Restore</button><button id="trash-delete">Delete forever…</button></div>
+</div>
 <div id="root-drop">Workspace root</div><div id="tree"></div><button id="usage" aria-haspopup="dialog">Workspace storage ›</button>
 </aside>
 <div id="file-menu" role="menu" aria-label="File actions" hidden></div>

@@ -365,6 +365,7 @@ function measureWorkspace(data) {
 }
 
 function showFiles(visible) {
+  if (!visible) selectingTrash = false;
   $('files').hidden = !visible;
   $('show-files').setAttribute('aria-expanded',String(visible));
   if (visible) {
@@ -377,6 +378,30 @@ $('hide-files').onclick = () => showFiles(false);
 $('find-file').oninput = renderFiles;
 
 let fileView = 'all';
+let selectingTrash = false;
+function selectedTrash() {
+  const ids = new Set(Array.from($('tree').querySelectorAll('input:checked'),box=>box.value));
+  return [...folders,...workspaceTabs].filter(item=>item.deletedAt && ids.has(item.id));
+}
+function updateTrashActions() {
+  const boxes = $('tree').querySelectorAll('input[type=checkbox]');
+  const count = $('tree').querySelectorAll('input:checked').length;
+  $('trash-count').textContent = count+' selected';
+  $('trash-all').disabled = !boxes.length;
+  $('trash-all').checked = count>0 && count===boxes.length;
+  $('trash-all').indeterminate = count>0 && count<boxes.length;
+  $('trash-restore').disabled = $('trash-delete').disabled = count===0;
+}
+$('trash-select').onclick = () => {
+  selectingTrash = !selectingTrash;
+  renderFiles();
+};
+$('trash-all').onchange = event => {
+  for (const box of $('tree').querySelectorAll('input[type=checkbox]')) box.checked = event.target.checked;
+  updateTrashActions();
+};
+$('trash-restore').onclick = () => restoreItems(selectedTrash());
+$('trash-delete').onclick = () => purgeItems(selectedTrash());
 let draggedFile = null;
 function inTrash(item) {
   return item.deletedAt || folderPath(item).some(parent=>parent.deletedAt);
@@ -392,20 +417,30 @@ function trashItem(item) {
     else clearEditor();
   }
 }
-function restoreItem(item) {
-  if (folderPath(item).some(group=>group.deletedAt)) item.parent = null;
-  delete item.deletedAt;
-  for (const group of folderPath(item)) group.collapsed = false;
+function restoreItems(items) {
+  if (!items.length) return;
+  // Restore selected ancestors first so their children keep the original path.
+  for (const item of items) delete item.deletedAt;
+  for (const item of items) {
+    if (folderPath(item).some(group=>group.deletedAt)) item.parent = null;
+    for (const group of folderPath(item)) group.collapsed = false;
+  }
+  selectingTrash = false;
   save();
   renderFiles();
 }
-function purgeItem(item) {
-  if (!confirm('Permanently delete “'+item.name+'”'+(item.session?'':' and its contents')+'? This cannot be undone.')) return;
-  const removed = new Set([item.id]);
+function purgeItems(items) {
+  if (!items.length) return;
+  const label = items.length===1 ? '“'+items[0].name+'”' : items.length+' selected items';
+  const contents = items.some(item=>!item.session) ? ' including folder contents' : '';
+  if (!confirm('Permanently delete '+label+contents+'? This cannot be undone.')) return;
+  selectingTrash = false;
+  const selected = new Set(items);
+  const removed = new Set();
   for (const entry of [...folders,...workspaceTabs]) {
     // Keep items independently trashed before their parent.
     const owner = [...folderPath(entry),entry].findLast(node=>node.deletedAt);
-    if (owner===item) removed.add(entry.id);
+    if (selected.has(owner)) removed.add(entry.id);
   }
   folders = folders.filter(group=>!removed.has(group.id));
   workspaceTabs = workspaceTabs.filter(tab=>!removed.has(tab.id));
@@ -460,6 +495,7 @@ function dropTarget(element, target) {
 dropTarget($('root-drop'),null);
 for (const control of $('file-views').children) {
   control.onclick = () => {
+    selectingTrash = false;
     fileView = control.dataset.view;
     $('find-file').value = '';
     renderFiles();
@@ -470,6 +506,10 @@ function renderFiles() {
   for (const control of $('file-views').children) {
     control.setAttribute('aria-pressed',String(control.dataset.view===fileView));
   }
+  if (fileView!=='trash') selectingTrash = false;
+  $('trash-select').hidden = fileView!=='trash';
+  $('trash-select').textContent = selectingTrash?'Cancel':'Select';
+  $('trash-actions').hidden = !selectingTrash;
   $('root-drop').hidden = fileView!=='all';
   $('make-folder').hidden = fileView!=='all';
   $('find-file').placeholder = fileView==='trash'?'Search trash':'Search documents';
@@ -513,10 +553,24 @@ function renderFiles() {
     line.append(button);
     if (fileView==='trash') {
       button.textContent = (folder?'Folder · ':'')+item.name;
+      if (selectingTrash) {
+        const label = document.createElement('label');
+        label.className = 'trash-choice';
+        label.title = button.title;
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = item.id;
+        box.onchange = updateTrashActions;
+        const name = document.createElement('span');
+        name.textContent = button.textContent;
+        label.append(box,name);
+        tree.append(label);
+        return;
+      }
       button.disabled = true;
       const restore = document.createElement('button');
       restore.textContent = 'Restore';
-      restore.onclick = () => restoreItem(item);
+      restore.onclick = () => restoreItems([item]);
 
       line.append(restore);
     } else {
@@ -563,6 +617,7 @@ function renderFiles() {
     if (fileView==='trash') entries = [...folders,...workspaceTabs].filter(item=>item.deletedAt).sort((a,b)=>b.deletedAt-a.deletedAt);
     for (const entry of entries) if (entry.name.toLowerCase().includes(query)) row(entry,0);
   }
+  if (selectingTrash) updateTrashActions();
   if (!tree.childElementCount) tree.textContent = query?'No matches':fileView==='trash'?'Trash is empty':fileView==='stars'?'No starred documents':'No documents';
 
 }
@@ -605,8 +660,8 @@ function showFileMenu(event,item=null,open=null) {
     fileMenu.append(button);
   }
   if (item && inTrash(item)) {
-    action('Restore',()=>restoreItem(item));
-    action('Delete forever…',()=>purgeItem(item));
+    action('Restore',()=>restoreItems([item]));
+    action('Delete forever…',()=>purgeItems([item]));
   } else {
     const full = openTabs().length>=10;
     if (item?.session) {

@@ -321,6 +321,13 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
   font-size:13px;overflow-wrap:anywhere;box-shadow:0 2px 8px #0002
 }
 :root[data-theme="dark"] #full-file-name{background:#eee;color:#181818}
+#trash-actions{display:grid;gap:8px}
+#trash-actions button{padding:6px;flex:auto}
+#trash-count{font-size:12px}
+.trash-choice,#trash-actions label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.trash-choice{padding:6px 2px;border-radius:4px}
+.trash-choice:hover,.trash-choice:has(:checked){background:#7899cc26}
+.trash-choice span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 </style></head><body>
 <h1>KaTeX editor</h1><p id="editor-update" role="status" hidden><span id="update-message">A new editor version is available.</span> <button id="update-now">Update now</button> <button id="download-update">Download copy</button> <button id="update-later">Later</button></p>
 <aside id="files" hidden>
@@ -330,7 +337,11 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <button data-view="stars">Starred</button><button data-view="trash">Trash</button>
 </div>
 <input id="find-file" type="search" placeholder="Search documents" aria-label="Search documents">
-<div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button></div>
+<div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button><button id="trash-select" hidden>Select</button></div>
+<div id="trash-actions" hidden>
+<div class="file-row"><label><input type="checkbox" id="trash-all"> Select all</label><span id="trash-count" role="status"></span></div>
+<div class="file-row"><button id="trash-restore">Restore</button><button id="trash-delete">Delete forever…</button></div>
+</div>
 <div id="root-drop">Workspace root</div><div id="tree"></div><button id="usage" aria-haspopup="dialog">Workspace storage ›</button>
 </aside>
 <div id="file-menu" role="menu" aria-label="File actions" hidden></div>
@@ -759,6 +770,7 @@ function measureWorkspace(data) {
 }
 
 function showFiles(visible) {
+  if (!visible) selectingTrash = false;
   $('files').hidden = !visible;
   $('show-files').setAttribute('aria-expanded',String(visible));
   if (visible) {
@@ -771,6 +783,30 @@ $('hide-files').onclick = () => showFiles(false);
 $('find-file').oninput = renderFiles;
 
 let fileView = 'all';
+let selectingTrash = false;
+function selectedTrash() {
+  const ids = new Set(Array.from($('tree').querySelectorAll('input:checked'),box=>box.value));
+  return [...folders,...workspaceTabs].filter(item=>item.deletedAt && ids.has(item.id));
+}
+function updateTrashActions() {
+  const boxes = $('tree').querySelectorAll('input[type=checkbox]');
+  const count = $('tree').querySelectorAll('input:checked').length;
+  $('trash-count').textContent = count+' selected';
+  $('trash-all').disabled = !boxes.length;
+  $('trash-all').checked = count>0 && count===boxes.length;
+  $('trash-all').indeterminate = count>0 && count<boxes.length;
+  $('trash-restore').disabled = $('trash-delete').disabled = count===0;
+}
+$('trash-select').onclick = () => {
+  selectingTrash = !selectingTrash;
+  renderFiles();
+};
+$('trash-all').onchange = event => {
+  for (const box of $('tree').querySelectorAll('input[type=checkbox]')) box.checked = event.target.checked;
+  updateTrashActions();
+};
+$('trash-restore').onclick = () => restoreItems(selectedTrash());
+$('trash-delete').onclick = () => purgeItems(selectedTrash());
 let draggedFile = null;
 function inTrash(item) {
   return item.deletedAt || folderPath(item).some(parent=>parent.deletedAt);
@@ -786,20 +822,30 @@ function trashItem(item) {
     else clearEditor();
   }
 }
-function restoreItem(item) {
-  if (folderPath(item).some(group=>group.deletedAt)) item.parent = null;
-  delete item.deletedAt;
-  for (const group of folderPath(item)) group.collapsed = false;
+function restoreItems(items) {
+  if (!items.length) return;
+  // Restore selected ancestors first so their children keep the original path.
+  for (const item of items) delete item.deletedAt;
+  for (const item of items) {
+    if (folderPath(item).some(group=>group.deletedAt)) item.parent = null;
+    for (const group of folderPath(item)) group.collapsed = false;
+  }
+  selectingTrash = false;
   save();
   renderFiles();
 }
-function purgeItem(item) {
-  if (!confirm('Permanently delete “'+item.name+'”'+(item.session?'':' and its contents')+'? This cannot be undone.')) return;
-  const removed = new Set([item.id]);
+function purgeItems(items) {
+  if (!items.length) return;
+  const label = items.length===1 ? '“'+items[0].name+'”' : items.length+' selected items';
+  const contents = items.some(item=>!item.session) ? ' including folder contents' : '';
+  if (!confirm('Permanently delete '+label+contents+'? This cannot be undone.')) return;
+  selectingTrash = false;
+  const selected = new Set(items);
+  const removed = new Set();
   for (const entry of [...folders,...workspaceTabs]) {
     // Keep items independently trashed before their parent.
     const owner = [...folderPath(entry),entry].findLast(node=>node.deletedAt);
-    if (owner===item) removed.add(entry.id);
+    if (selected.has(owner)) removed.add(entry.id);
   }
   folders = folders.filter(group=>!removed.has(group.id));
   workspaceTabs = workspaceTabs.filter(tab=>!removed.has(tab.id));
@@ -854,6 +900,7 @@ function dropTarget(element, target) {
 dropTarget($('root-drop'),null);
 for (const control of $('file-views').children) {
   control.onclick = () => {
+    selectingTrash = false;
     fileView = control.dataset.view;
     $('find-file').value = '';
     renderFiles();
@@ -864,6 +911,10 @@ function renderFiles() {
   for (const control of $('file-views').children) {
     control.setAttribute('aria-pressed',String(control.dataset.view===fileView));
   }
+  if (fileView!=='trash') selectingTrash = false;
+  $('trash-select').hidden = fileView!=='trash';
+  $('trash-select').textContent = selectingTrash?'Cancel':'Select';
+  $('trash-actions').hidden = !selectingTrash;
   $('root-drop').hidden = fileView!=='all';
   $('make-folder').hidden = fileView!=='all';
   $('find-file').placeholder = fileView==='trash'?'Search trash':'Search documents';
@@ -907,10 +958,24 @@ function renderFiles() {
     line.append(button);
     if (fileView==='trash') {
       button.textContent = (folder?'Folder · ':'')+item.name;
+      if (selectingTrash) {
+        const label = document.createElement('label');
+        label.className = 'trash-choice';
+        label.title = button.title;
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = item.id;
+        box.onchange = updateTrashActions;
+        const name = document.createElement('span');
+        name.textContent = button.textContent;
+        label.append(box,name);
+        tree.append(label);
+        return;
+      }
       button.disabled = true;
       const restore = document.createElement('button');
       restore.textContent = 'Restore';
-      restore.onclick = () => restoreItem(item);
+      restore.onclick = () => restoreItems([item]);
 
       line.append(restore);
     } else {
@@ -957,6 +1022,7 @@ function renderFiles() {
     if (fileView==='trash') entries = [...folders,...workspaceTabs].filter(item=>item.deletedAt).sort((a,b)=>b.deletedAt-a.deletedAt);
     for (const entry of entries) if (entry.name.toLowerCase().includes(query)) row(entry,0);
   }
+  if (selectingTrash) updateTrashActions();
   if (!tree.childElementCount) tree.textContent = query?'No matches':fileView==='trash'?'Trash is empty':fileView==='stars'?'No starred documents':'No documents';
 
 }
@@ -999,8 +1065,8 @@ function showFileMenu(event,item=null,open=null) {
     fileMenu.append(button);
   }
   if (item && inTrash(item)) {
-    action('Restore',()=>restoreItem(item));
-    action('Delete forever…',()=>purgeItem(item));
+    action('Restore',()=>restoreItems([item]));
+    action('Delete forever…',()=>purgeItems([item]));
   } else {
     const full = openTabs().length>=10;
     if (item?.session) {
@@ -2190,7 +2256,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="12" data-digest="d407a4d5506b5256887bd5c211c8b72ee43095500b1d375e2e6f5c673d62c16f">(() => {
+</script><script data-build="13" data-digest="7b63b1907721ed6d5b6a3835ade9cc5600a8537534b530401287e68649fe95c4">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

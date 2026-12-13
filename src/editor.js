@@ -236,7 +236,7 @@ source.addEventListener('blur',()=>{lastEdit=null;});
 source.addEventListener('pointerdown',()=>{lastEdit=null;});
 source.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key))lastEdit=null;});
 document.addEventListener('keydown',event=>{
-  if($('settings-dialog').open||$('rename-dialog').open||document.activeElement===$('document-name')||dialog.open||$('image-dialog').open||composing||event.altKey||!(event.metaKey||event.ctrlKey))return;
+  if(!activeTab()||$('settings-dialog').open||$('rename-dialog').open||document.activeElement===$('document-name')||dialog.open||$('image-dialog').open||composing||event.altKey||!(event.metaKey||event.ctrlKey))return;
   if(event.key.toLowerCase()==='z'){event.preventDefault();historyStep(event.shiftKey?1:-1);}
   else if(event.ctrlKey&&event.key.toLowerCase()==='y'){event.preventDefault();historyStep(1);}
 });
@@ -385,11 +385,11 @@ function trashItem(item) {
   captureActiveTab();
   item.deletedAt = Date.now();
   for (const tab of workspaceTabs) if (inTrash(tab)) tab.closed = true;
-  if (activeTab().closed) {
+  if (activeTab()?.closed) {
     activeTabId = null;
     const next = openTabs()[0];
     if (next) switchTab(next.id);
-    else addTab();
+    else clearEditor();
   }
 }
 function restoreItem(item) {
@@ -735,7 +735,7 @@ function editFile(item) {
 
 function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
 function normalizeWorkspace(value){
-  if(!value||![1,2].includes(value.version)||value.format!==workspaceFormat||!Array.isArray(value.tabs)||!value.tabs.length||!['light','dark'].includes(value.theme))throw Error('This is not a valid KaTeX tabs backup.');
+  if(!value||![1,2].includes(value.version)||value.format!==workspaceFormat||!Array.isArray(value.tabs)||!['light','dark'].includes(value.theme))throw Error('This is not a valid KaTeX tabs backup.');
   const ids=new Set();
   const tabs=value.tabs.map((tab,index)=>{
     if(!tab||typeof tab.id!=='string'||!/^[a-f0-9-]{36}$/i.test(tab.id)||ids.has(tab.id))throw Error('Invalid or duplicate tab identifier.');ids.add(tab.id);
@@ -746,7 +746,7 @@ function normalizeWorkspace(value){
       deletedAt:Number(tab.deletedAt)||0,
       closed:tab.closed===true,parent:tab.parent??null,history:tab.history??'inherit',id:tab.id,name:normalizedName(tab.name,'Untitled '+(index+1)),session:normalizeSession(tab.session),view:tab.view&&typeof tab.view==='object'?{sourceScroll:Number(tab.view.sourceScroll)||0,previewScroll:Number(tab.view.previewScroll)||0,expanded:['source','preview'].includes(tab.view.expanded)?tab.view.expanded:''}:{}};
   });
-  if(!ids.has(value.activeId))throw Error('The active tab is missing from this backup.');
+  if(value.activeId!==null && !ids.has(value.activeId))throw Error('The active tab is missing from this backup.');
   const groups = value.folders ?? [];
   const parents = new Map();
   for (const group of groups) {
@@ -770,12 +770,31 @@ function normalizeWorkspace(value){
     }
   }
   const open=tabs.filter(tab=>!tab.closed);
-  if(open.length>10 || !open.some(tab=>tab.id===value.activeId)) throw Error('Invalid open tabs.');
+  if(open.length>10 || (open.length ? !open.some(tab=>tab.id===value.activeId) : value.activeId!==null)) throw Error('Invalid open tabs.');
   return {...value,tabs,folders:groups,defaultHistory:value.defaultHistory!==false};
 }
 let renamingTabId=null;
 const pencilIcon='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 5 5L8 21H3v-5Z"/><path d="m13 6 5 5"/></svg>';
+function clearEditor(){
+  activeTabId=null;
+  source.value=currentSource='';
+  historyBase=snapshot();
+  historyEdits=[];
+  historyIndex=0;
+  imageAssets=Object.create(null);
+  preview.replaceChildren();
+  previewSourceBlocks.length=0;
+  $('status').textContent='';
+  $('error').textContent='';
+  renderTabs();
+}
 function renderTabs(){
+  const empty = activeTabId===null;
+  document.querySelector('.toolbar').hidden=empty;
+  $('columns').hidden=empty;
+  $('editor-info').hidden=empty;
+  $('history-info').hidden=empty;
+  for(const id of ['download','download-pdf','export-session','full-size-math']) $(id).disabled=empty;
   const list=$('document-tabs');list.replaceChildren();
   renderFiles();
   for(const tab of openTabs()){
@@ -787,7 +806,7 @@ function renderTabs(){
     const close=document.createElement('button');close.type='button';close.className='tab-icon';close.title='Close '+tab.name;close.setAttribute('aria-label','Close '+tab.name);close.textContent='×';close.disabled=!sessionReady;close.addEventListener('click',()=>closeDocumentTab(tab.id));group.append(close);list.append(group);
   }
   $('new-tab').disabled=openTabs().length>=10||!sessionReady;
-  $('tab-count').textContent=openTabs().length+'/10';document.title=downloadName();
+  $('tab-count').textContent=openTabs().length+'/10';document.title=empty?'KaTeX Editor':downloadName();
 }
 function restoreTab(tab,theme){
   tab.lastOpened = Date.now();
@@ -797,7 +816,13 @@ function restoreTab(tab,theme){
   for(const control of document.querySelectorAll('[data-expand]')){control.textContent=columns.dataset.expanded===control.dataset.expand?'Restore':'Expand';control.setAttribute('aria-expanded',String(columns.dataset.expanded===control.dataset.expand));}
   render();historyStatus();renderTabs();source.scrollTop=tab.view?.sourceScroll||0;preview.scrollTop=tab.view?.previewScroll||0;
 }
-function restoreWorkspace(value){const data=normalizeWorkspace(value);folders=data.folders;defaultHistory=data.defaultHistory;workspaceTabs=data.tabs;activeTabId=data.activeId;restoreTab(activeTab(),data.theme);}
+function restoreWorkspace(value){const data=normalizeWorkspace(value);folders=data.folders;defaultHistory=data.defaultHistory;workspaceTabs=data.tabs;activeTabId=data.activeId;
+  if (activeTab()) restoreTab(activeTab(),data.theme);
+  else {
+    setTheme(data.theme);
+    clearEditor();
+  }
+}
 function switchTab(id){
   if(!sessionReady||composing||id===activeTabId||!workspaceTabs.some(tab=>tab.id===id))return;
   captureActiveTab();const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';activeTabId=id;restoreTab(activeTab(),theme);save();$('status').textContent='';
@@ -832,8 +857,8 @@ function closeDocumentTab(id){
   tab.closed=true;
   const remaining=openTabs();
   if(!remaining.length){
-    activeTabId=null;
-    addTab();
+    clearEditor();
+    save();
   }else if(id===activeTabId){
     switchTab(remaining[Math.min(index,remaining.length-1)].id);
   }else{
@@ -863,7 +888,7 @@ async function initializeSession(){
     if(saved){try{restoreSession(saved);}catch{}}
     const tab={id:crypto.randomUUID(),name:normalizedName(saved?.name,'Untitled 1'),session:sessionData(),view:{}};workspaceTabs=[tab];activeTabId=tab.id;
   }
-  activeTab().lastOpened=Date.now();
+  if (activeTab()) activeTab().lastOpened=Date.now();
   sessionReady=true;source.disabled=false;render();historyStatus();renderTabs();save();
 }
 let saveSequence=0;
@@ -875,12 +900,16 @@ function save(){
     if(sequence===saveSequence) $('save-state').textContent='Saved locally';
     return true;
   }
-  const workspace=workspaceData(),value=workspace.tabs.find(tab=>tab.id===activeTabId).session;
+  const workspace=workspaceData(),value=workspace.tabs.find(tab=>tab.id===activeTabId)?.session ?? null;
   measureWorkspace(workspace);
-  try{localStorage.setItem(storageKey,JSON.stringify({source:value.source,mode:value.mode}));localStorage.setItem(themeKey,workspace.theme);}catch{}
+  try{
+    localStorage.setItem(themeKey,workspace.theme);
+    if(value) localStorage.setItem(storageKey,JSON.stringify({source:value.source,mode:value.mode}));
+    else localStorage.removeItem(storageKey);
+  }catch{}
   // IndexedDB is primary; synchronous mirrors recover a reload that interrupts its transaction.
   try{localStorage.setItem(workspaceKey,JSON.stringify(workspace));}catch{}
-  try{localStorage.setItem(sessionKey,JSON.stringify(value));}catch{}
+  try{if(value) localStorage.setItem(sessionKey,JSON.stringify(value));else localStorage.removeItem(sessionKey);}catch{}
   const failed=()=>{
     if(sequence===saveSequence) $('save-state').textContent='Save failed';
     $('status').textContent='Could not save tabs locally. Export the workspace to keep a backup.';

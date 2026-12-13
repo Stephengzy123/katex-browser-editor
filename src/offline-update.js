@@ -44,6 +44,20 @@
     return Array.from(new Uint8Array(bytes), byte=>byte.toString(16).padStart(2,'0')).join('') === expected;
   }
 
+  async function readEditor(handle) {
+    // Reacquire the File snapshot if the picker returned a temporarily unreadable file.
+    for (let attempt=0; ; attempt++) {
+      try {
+        const file = await handle.getFile();
+        const text = await file.text();
+        if (text || attempt===2) return text;
+      } catch (error) {
+        if (attempt===2 || !['NotReadableError','NotFoundError'].includes(error.name)) throw error;
+      }
+      await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)));
+    }
+  }
+
   async function install(replace) {
     update.disabled = copy.disabled = later.disabled = true;
     let error = 'Could not open this file for writing. Try downloading a copy.';
@@ -73,9 +87,19 @@
         message.textContent = 'Open the downloaded file to use the update.';
         return;
       }
-      error = 'The selected file does not match this editor build. Select the original file.';
-      const current = await handle.getFile();
-      if (!await verify(await current.text(),build,digest)) throw Error();
+      error = 'Could not read the selected file. Check that it is available locally and try again.';
+      const current = await readEditor(handle);
+      if (!current) throw Error();
+      if (current === html) {
+        error = 'Export your workspace before reloading because saving failed.';
+        if (!await save()) throw Error();
+        location.reload();
+        return;
+      }
+      if (!await verify(current,build,digest)) {
+        message.textContent = 'The selected file does not match this editor build. Select the original file.';
+        return;
+      }
       error = 'Could not replace the editor. Try downloading a copy.';
       const writer = await handle.createWritable();
       try {

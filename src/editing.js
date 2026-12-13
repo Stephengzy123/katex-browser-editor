@@ -181,3 +181,44 @@
   window.addEventListener('resize',hide);
   window.addEventListener('scroll',hide);
 })();
+
+(() => {
+  const tip = document.createElement('div');
+  tip.id = 'full-file-name';
+  tip.hidden = true;
+  tip.setAttribute('aria-hidden','true');
+  document.body.append(tip);
+  let target;
+  let timer;
+  function dismiss() {
+    clearTimeout(timer);
+    tip.hidden = true;
+    if (target) target.title = tip.textContent;
+    target = null;
+  }
+  function reveal(event) {
+    const button = event.target.closest('#tree .file-row button:first-child, #document-tabs [data-tab-id]');
+    if (!button || target===button || !button.title) return;
+    dismiss();
+    target = button;
+    tip.textContent = button.title;
+    button.removeAttribute('title');
+    timer = setTimeout(()=>{
+      if (!button.isConnected) return dismiss();
+      const box = button.getBoundingClientRect();
+      tip.hidden = false;
+      tip.style.left = Math.max(6,Math.min(box.left,innerWidth-tip.offsetWidth-6))+'px';
+      tip.style.top = (box.bottom+tip.offsetHeight+10<innerHeight ? box.bottom+5 : Math.max(6,box.top-tip.offsetHeight-5))+'px';
+    },300);
+  }
+  document.addEventListener('pointerover',reveal);
+  document.addEventListener('focusin',reveal);
+  for (const type of ['pointerout','focusout']) {
+    document.addEventListener(type,event=>{
+      if (target===event.target && target) dismiss();
+    });
+  }
+  for (const type of ['pointerdown','keydown','scroll','resize','blur']) {
+    window.addEventListener(type,dismiss,true);
+  }
+})();

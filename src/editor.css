@@ -184,3 +184,9 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #file-menu button{display:block;width:100%;text-align:left;color:inherit;background:transparent;border:0;border-radius:4px;padding:7px 12px}
 #file-menu button:enabled:hover,#file-menu button:focus{background:#7899cc38;outline:none}
 #file-menu button:disabled{opacity:.5;cursor:default}
+#full-file-name{
+  position:fixed;pointer-events:none;z-index:30;max-width:min(440px,90vw);
+  padding:6px 9px;border-radius:5px;background:#242424;color:white;
+  font-size:13px;overflow-wrap:anywhere;box-shadow:0 2px 8px #0002
+}
+:root[data-theme="dark"] #full-file-name{background:#eee;color:#181818}

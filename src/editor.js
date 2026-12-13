@@ -245,6 +245,7 @@ function writeDatabase(workspace,value){return new Promise((resolve,reject)=>{
   const transaction=sessionDatabase.transaction('sessions','readwrite');transaction.objectStore('sessions').put(workspace,'workspace');transaction.objectStore('sessions').put(value,'current');transaction.oncomplete=resolve;transaction.onerror=()=>reject(transaction.error);transaction.onabort=()=>reject(transaction.error||Error('Session storage was interrupted.'));
 });}
 const workspaceKey='local-katex-editor:workspace:v1',workspaceFormat='local-katex-editor-workspace';
+let folders=[], defaultHistory=true;
 let workspaceTabs=[],activeTabId=null;
 function normalizedName(value,fallback='Untitled'){
   return typeof value==='string'&&value.trim()?value.replace(/[\r\n\t]+/g,' ').trim().slice(0,80):fallback;
@@ -257,22 +258,187 @@ function captureActiveTab(){
   const value=sessionData();tab.session={...value,edits:value.edits.slice()};
   tab.view={sourceScroll:source.scrollTop,previewScroll:preview.scrollTop,expanded:$('columns').dataset.expanded||''};
 }
-function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:1,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(tab=>({...tab})),updatedAt:Date.now()};}
+function folderPath(item) {
+  const path = [];
+  let parent = folders.find(folder => folder.id === item.parent);
+  while (parent) {
+    path.unshift(parent);
+    parent = folders.find(folder => folder.id === parent.parent);
+  }
+  return path;
+}
+
+function savedDocument(tab) {
+  const rule = [tab, ...folderPath(tab).reverse()].find(item => ['on','off'].includes(item.history));
+  if (rule ? rule.history === 'on' : defaultHistory) return {...tab};
+  const session = tab.session;
+  const base = {source:session.source, start:0, end:0, direction:'none', ...session.selection};
+  return {...tab, session:{...session, base, edits:[], index:0}};
+}
+
+let usageTimer;
+function measureWorkspace(data) {
+  clearTimeout(usageTimer);
+  if ($('files').hidden) return;
+  usageTimer = setTimeout(() => {
+    const bytes = new Blob([JSON.stringify(data)]).size;
+    $('usage').textContent = 'Workspace ≈ ' + (bytes<1048576 ? Math.ceil(bytes/1024)+' KB' : (bytes/1048576).toFixed(1)+' MB');
+    $('usage').title = 'Estimated size of saved documents, images and history, excluding browser overhead and recovery copies';
+  }, 400);
+}
+
+function showFiles(visible) {
+  $('files').hidden = !visible;
+  $('show-files').setAttribute('aria-expanded',String(visible));
+  if (visible) {
+    renderFiles();
+    measureWorkspace(workspaceData());
+  }
+}
+$('show-files').onclick = () => showFiles($('files').hidden);
+$('hide-files').onclick = () => showFiles(false);
+$('find-file').oninput = renderFiles;
+
+function renderFiles() {
+  $('show-files').disabled = !sessionReady;
+  if ($('files').hidden) return;
+  const tree = $('tree');
+  tree.replaceChildren();
+  const query = $('find-file').value.trim().toLowerCase();
+  function row(item, depth) {
+    const folder = !item.session;
+    const line = document.createElement('div');
+    line.className = 'file-row';
+    line.style.paddingLeft = Math.min(depth,7)*14+'px';
+    const button = document.createElement('button');
+    button.title = [...folderPath(item),item].map(entry=>entry.name).join(' / ');
+    button.textContent = folder ? (item.collapsed ? '▸ ' : '▾ ')+item.name : query ? button.title : item.name;
+    if (folder) button.setAttribute('aria-expanded',String(!item.collapsed));
+    if (item.id===activeTabId) button.setAttribute('aria-current','true');
+    button.onclick = () => {
+      if (folder) {
+        item.collapsed = !item.collapsed;
+        renderFiles();
+        save();
+        return;
+      }
+      if (item.closed && openTabs().length>=10) {
+        alert('Close a tab first. Your document will stay in Files.');
+        return;
+      }
+      item.closed = false;
+      switchTab(item.id);
+      if (innerWidth<900) showFiles(false);
+    };
+    const options = document.createElement('button');
+    options.textContent = '…';
+    options.title = 'Manage '+item.name;
+    options.setAttribute('aria-label',options.title);
+    options.onclick = () => editFile(item);
+    line.append(button,options);
+    tree.append(line);
+  }
+  function list(parent,depth) {
+    for (const folder of folders.filter(group=>group.parent===parent)) {
+      row(folder,depth);
+      if (!folder.collapsed) list(folder.id,depth+1);
+    }
+    for (const tab of workspaceTabs.filter(doc=>(doc.parent??null)===parent)) row(tab,depth);
+  }
+  if (query) {
+    for (const tab of workspaceTabs) if(tab.name.toLowerCase().includes(query)) row(tab,0);
+  } else list(null,0);
+}
+
+$('make-folder').onclick = () => editFile({id:crypto.randomUUID(),name:'',parent:null});
+$('file-defaults').onclick = () => editFile(null);
+$('cancel-file').onclick = () => $('file-dialog').close();
+function editFile(item) {
+  const creating = item && !item.name;
+  $('file-title').textContent = !item ? 'Workspace history' : creating ? 'New folder' : item.session ? 'Document' : 'Folder';
+  const name = $('file-name');
+  name.parentElement.hidden = !item;
+  name.disabled = !item;
+  name.value = item?.name || '';
+  const destination = $('destination');
+  destination.parentElement.hidden = !item;
+  destination.replaceChildren(new Option('Workspace root',''));
+  for (const folder of folders) {
+    const path = [...folderPath(folder),folder];
+    if (!path.includes(item)) destination.add(new Option(path.map(group=>group.name).join(' / '),folder.id));
+  }
+  destination.value = item?.parent || '';
+  const history = $('keep-history');
+  history.options[0].disabled = !item;
+  history.options[0].textContent = 'Inherit';
+  history.value = item ? item.history || 'inherit' : defaultHistory ? 'on' : 'off';
+  $('remove-file').hidden = !item || creating;
+  $('remove-file').onclick = () => {
+    if ([...folders,...workspaceTabs].some(child=>child.parent===item.id)) {
+      alert('Move the contents out before deleting this folder.');
+      return;
+    }
+    if (!confirm('Permanently delete '+item.name+'?')) return;
+    if (item.session) {
+      if (!item.closed) closeDocumentTab(item.id);
+      workspaceTabs = workspaceTabs.filter(tab=>tab!==item);
+    } else folders = folders.filter(group=>group!==item);
+    finish();
+  };
+  function finish() {
+    $('file-dialog').close();
+    renderTabs();
+    save();
+  }
+  $('file-form').onsubmit = event => {
+    event.preventDefault();
+    if (item) {
+      if (!name.value.trim()) return;
+      item.name = normalizedName(name.value);
+      item.parent = destination.value || null;
+      item.history = history.value;
+      if (item.session) item.session.name = item.name;
+      if (creating) folders.push(item);
+    } else defaultHistory = history.value==='on';
+    finish();
+  };
+  $('file-dialog').showModal();
+}
+
+function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
 function normalizeWorkspace(value){
-  if(!value||value.version!==1||value.format!==workspaceFormat||!Array.isArray(value.tabs)||!value.tabs.length||value.tabs.length>10||!['light','dark'].includes(value.theme))throw Error('This is not a valid KaTeX tabs backup.');
+  if(!value||![1,2].includes(value.version)||value.format!==workspaceFormat||!Array.isArray(value.tabs)||!value.tabs.length||!['light','dark'].includes(value.theme))throw Error('This is not a valid KaTeX tabs backup.');
   const ids=new Set();
   const tabs=value.tabs.map((tab,index)=>{
     if(!tab||typeof tab.id!=='string'||!/^[a-f0-9-]{36}$/i.test(tab.id)||ids.has(tab.id))throw Error('Invalid or duplicate tab identifier.');ids.add(tab.id);
-    return {id:tab.id,name:normalizedName(tab.name,'Untitled '+(index+1)),session:normalizeSession(tab.session),view:tab.view&&typeof tab.view==='object'?{sourceScroll:Number(tab.view.sourceScroll)||0,previewScroll:Number(tab.view.previewScroll)||0,expanded:['source','preview'].includes(tab.view.expanded)?tab.view.expanded:''}:{}};
+    return {closed:tab.closed===true,parent:tab.parent??null,history:tab.history??'inherit',id:tab.id,name:normalizedName(tab.name,'Untitled '+(index+1)),session:normalizeSession(tab.session),view:tab.view&&typeof tab.view==='object'?{sourceScroll:Number(tab.view.sourceScroll)||0,previewScroll:Number(tab.view.previewScroll)||0,expanded:['source','preview'].includes(tab.view.expanded)?tab.view.expanded:''}:{}};
   });
   if(!ids.has(value.activeId))throw Error('The active tab is missing from this backup.');
-  return {...value,tabs};
+  const groups = value.folders ?? [];
+  const parents = new Map();
+  for (const group of groups) {
+    if (!group || typeof group.name !== 'string' || typeof group.id !== 'string' ||
+        !/^[a-f0-9-]{36}$/i.test(group.id) || ids.has(group.id)) throw Error('Invalid folder.');
+    ids.add(group.id);
+    parents.set(group.id, group.parent);
+  }
+  for (const item of [...groups, ...tabs]) {
+    const seen = new Set();
+    for (let id=item.parent; id!=null; id=parents.get(id)) {
+      if (!parents.has(id) || seen.has(id)) throw Error('Invalid folder path.');
+      seen.add(id);
+    }
+  }
+  const open=tabs.filter(tab=>!tab.closed);
+  if(open.length>10 || !open.some(tab=>tab.id===value.activeId)) throw Error('Invalid open tabs.');
+  return {...value,tabs,folders:groups,defaultHistory:value.defaultHistory!==false};
 }
 let renamingTabId=null;
 const pencilIcon='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 5 5L8 21H3v-5Z"/><path d="m13 6 5 5"/></svg>';
 function renderTabs(){
   const list=$('document-tabs');list.replaceChildren();
-  for(const tab of workspaceTabs){
+  renderFiles();
+  for(const tab of openTabs()){
     const group=document.createElement('div');group.className='document-tab';group.dataset.active=String(tab.id===activeTabId);group.setAttribute('role','presentation');
     const button=document.createElement('button');button.type='button';button.role='tab';button.textContent=tab.name;button.title=tab.name;button.dataset.tabId=tab.id;button.id='document-tab-'+tab.id;button.setAttribute('aria-selected',String(tab.id===activeTabId));button.setAttribute('aria-controls','columns');button.tabIndex=tab.id===activeTabId?0:-1;
     button.addEventListener('click',()=>switchTab(tab.id));group.append(button);
@@ -280,8 +446,8 @@ function renderTabs(){
     rename.addEventListener('click',()=>{renamingTabId=tab.id;$('document-name').value=tab.name;$('rename-dialog').showModal();$('document-name').focus();$('document-name').select();});group.append(rename);
     const close=document.createElement('button');close.type='button';close.className='tab-icon';close.title='Close '+tab.name;close.setAttribute('aria-label','Close '+tab.name);close.textContent='×';close.disabled=!sessionReady;close.addEventListener('click',()=>closeDocumentTab(tab.id));group.append(close);list.append(group);
   }
-  $('new-tab').disabled=workspaceTabs.length>=10||!sessionReady;
-  $('tab-count').textContent=workspaceTabs.length+'/10';document.title=downloadName();
+  $('new-tab').disabled=openTabs().length>=10||!sessionReady;
+  $('tab-count').textContent=openTabs().length+'/10';document.title=downloadName();
 }
 function restoreTab(tab,theme){
   restoreSession({...tab.session,theme});
@@ -290,13 +456,13 @@ function restoreTab(tab,theme){
   for(const control of document.querySelectorAll('[data-expand]')){control.textContent=columns.dataset.expanded===control.dataset.expand?'Restore':'Expand';control.setAttribute('aria-expanded',String(columns.dataset.expanded===control.dataset.expand));}
   render();historyStatus();renderTabs();source.scrollTop=tab.view?.sourceScroll||0;preview.scrollTop=tab.view?.previewScroll||0;
 }
-function restoreWorkspace(value){const data=normalizeWorkspace(value);workspaceTabs=data.tabs;activeTabId=data.activeId;restoreTab(activeTab(),data.theme);}
+function restoreWorkspace(value){const data=normalizeWorkspace(value);folders=data.folders;defaultHistory=data.defaultHistory;workspaceTabs=data.tabs;activeTabId=data.activeId;restoreTab(activeTab(),data.theme);}
 function switchTab(id){
   if(!sessionReady||composing||id===activeTabId||!workspaceTabs.some(tab=>tab.id===id))return;
   captureActiveTab();const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';activeTabId=id;restoreTab(activeTab(),theme);save();$('status').textContent='';
 }
 function addTab(session=null,name=null){
-  if(!sessionReady||workspaceTabs.length>=10){$('status').textContent='You can keep up to 10 tabs. Export and close a tab before adding another.';return false;}
+  if(!sessionReady||openTabs().length>=10){$('status').textContent='You can keep up to 10 tabs. Close a tab before adding another.';return false;}
   captureActiveTab();
   let number=1;while(workspaceTabs.some(tab=>tab.name==='Untitled '+number))number++;
   const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';
@@ -312,19 +478,29 @@ $('cancel-rename').addEventListener('click',()=>$('rename-dialog').close());
 $('rename-dialog').addEventListener('close',()=>{const button=document.querySelector('[data-rename-tab="'+renamingTabId+'"]');button?.focus({preventScroll:true});renamingTabId=null;});
 $('document-tabs').addEventListener('keydown',event=>{
   if(event.target.getAttribute('role')!=='tab'||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();
-  const index=workspaceTabs.findIndex(tab=>tab.id===activeTabId);const next=event.key==='Home'?0:event.key==='End'?workspaceTabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+workspaceTabs.length)%workspaceTabs.length;
-  switchTab(workspaceTabs[next].id);$('document-tab-'+activeTabId).focus();
+  const visible=openTabs();
+  const index=visible.findIndex(tab=>tab.id===activeTabId);const next=event.key==='Home'?0:event.key==='End'?visible.length-1:(index+(event.key==='ArrowRight'?1:-1)+visible.length)%visible.length;
+  switchTab(visible[next].id);$('document-tab-'+activeTabId).focus();
 });
+function openTabs(){return workspaceTabs.filter(tab=>!tab.closed);}
 function closeDocumentTab(id){
-  if(!sessionReady)return;const tab=workspaceTabs.find(tab=>tab.id===id);if(!tab)return;
-  if(!confirm('Close “'+tab.name+'”? Export its session first if you want to keep a separate backup.'))return;
-  captureActiveTab();if(sessionDatabase){try{sessionDatabase.transaction('sessions','readwrite').objectStore('sessions').put(workspaceData(),'before-close');}catch{}}
-  const index=workspaceTabs.findIndex(tab=>tab.id===id),wasActive=id===activeTabId,theme=document.documentElement.dataset.theme==='dark'?'dark':'light';workspaceTabs.splice(index,1);
-  if(!workspaceTabs.length){activeTabId=null;addTab();}
-  else if(wasActive){activeTabId=workspaceTabs[Math.min(index,workspaceTabs.length-1)].id;restoreTab(activeTab(),theme);save();}
-  else{renderTabs();save();}
+  if(!sessionReady || composing)return;
+  const tab=workspaceTabs.find(item=>item.id===id);
+  const index=openTabs().indexOf(tab);
+  captureActiveTab();
+  tab.closed=true;
+  const remaining=openTabs();
+  if(!remaining.length){
+    activeTabId=null;
+    addTab();
+  }else if(id===activeTabId){
+    switchTab(remaining[Math.min(index,remaining.length-1)].id);
+  }else{
+    renderTabs();
+    save();
+  }
 }
-$('export-tabs').addEventListener('click',()=>{if(!sessionReady)return;downloadSession(workspaceData(),'KaTeX tabs.json');$('status').textContent='All tabs exported with their images and undo/redo history.';});
+$('export-tabs').addEventListener('click',()=>{if(!sessionReady)return;downloadSession(workspaceData(),'KaTeX workspace.json');$('status').textContent='Workspace exported.';});
 
 async function initializeSession(){
   source.disabled=true;
@@ -332,7 +508,7 @@ async function initializeSession(){
   try{
     sessionDatabase=await openSessionDatabase();
     savedWorkspace=await readDatabase('workspace');
-  }catch{$('status').textContent='Session storage is unavailable. Export all tabs to keep a backup.';}
+  }catch{$('status').textContent='Session storage is unavailable. Export the workspace to keep a backup.';}
   try{
     const mirror=JSON.parse(localStorage.getItem(workspaceKey));
     if(mirror){const valid=normalizeWorkspace(mirror);if(!savedWorkspace||(valid.updatedAt||0)>=(savedWorkspace.updatedAt||0))savedWorkspace=valid;}
@@ -350,12 +526,13 @@ async function initializeSession(){
 }
 function save(){
   if(!sessionReady)return;
-  const workspace=workspaceData(),value=activeTab().session;
+  const workspace=workspaceData(),value=workspace.tabs.find(tab=>tab.id===activeTabId).session;
+  measureWorkspace(workspace);
   try{localStorage.setItem(storageKey,JSON.stringify({source:value.source,mode:value.mode}));localStorage.setItem(themeKey,workspace.theme);}catch{}
   // IndexedDB is primary; synchronous mirrors recover a reload that interrupts its transaction.
   try{localStorage.setItem(workspaceKey,JSON.stringify(workspace));}catch{}
   try{localStorage.setItem(sessionKey,JSON.stringify(value));}catch{}
-  const failed=()=>{$('status').textContent='Could not save tabs locally. Export all tabs to keep a backup.';};
+  const failed=()=>{$('status').textContent='Could not save tabs locally. Export the workspace to keep a backup.';};
   try{if(sessionDatabase)persistQueue=writeDatabase(workspace,value).catch(failed);else localStorage.setItem(workspaceKey,JSON.stringify(workspace));}catch{failed();}
 }
 
@@ -370,7 +547,7 @@ $('session-file').addEventListener('change',async event=>{
     const raw=JSON.parse(await file.text());
     const value=raw.format===workspaceFormat?normalizeWorkspace(raw):normalizeSession(raw);
     if(sessionDatabase){try{sessionDatabase.transaction('sessions','readwrite').objectStore('sessions').put(workspaceData(),'before-import');}catch{}}
-    if(value.format===workspaceFormat){restoreWorkspace(value);save();$('status').textContent='All tabs imported with their history and images.';}
+    if(value.format===workspaceFormat){if(!confirm('Replace all documents and folders with this backup?'))return;restoreWorkspace(value);save();$('status').textContent='Workspace imported.';}
     else if(addTab(value,normalizedName(value.name,file.name.replace(/\.json$/i,''))))$('status').textContent='Session imported in a new tab with undo/redo history.';
   }catch(error){$('status').textContent=error.message||'Could not import this session.';}
   event.target.value='';

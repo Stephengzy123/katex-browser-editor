@@ -108,3 +108,19 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #preview .katex:not(.katex-display .katex):has(.editor-align-mathtop) { vertical-align: text-top; }
 #preview .katex:not(.katex-display .katex):has(.editor-align-mathbottom) { vertical-align: text-bottom; }
 #preview .katex:not(.katex-display .katex):has(.editor-align-mathmiddle) { vertical-align: middle; }
+
+#files {
+  position:fixed; inset:0 auto 0 0; width:min(268px,100vw); background:inherit;
+  border-right:1px solid #8886; padding:16px; z-index:5;
+  display:flex; flex-direction:column; gap:12px; font-size:14px;
+}
+@media screen and (min-width:900px){body:has(#files:not([hidden])){margin-left:292px}}
+.file-row{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#tree{overflow:auto;flex:1}
+#tree button,#hide-files{background:transparent;color:inherit;border:0;padding:6px}
+#tree button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#tree button:hover,#tree [aria-current=true]{background:#8883;border-radius:4px}
+#tree [aria-current=true]{font-weight:600}
+#file-form{display:grid;gap:14px;max-width:320px}
+#file-form :is(input,select),#find-file{width:100%;padding:6px;margin-top:4px}
+#file-form h2{margin:0}

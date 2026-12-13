@@ -14,7 +14,7 @@ On the offline download page, click **Download HTML file**, then open the saved 
 
 - Live KaTeX preview
 - Equation mode and Text + math mode
-- Up to 10 named tabs with separate documents, images, and undo/redo histories
+- Nested folders and searchable documents with up to 10 tabs open at once
 - Notation builders and formatting helpers
 - Basic Markdown formatting
 - Local PNG/JPEG image insertion with resizing
@@ -86,7 +86,7 @@ Open the **settings gear** beside New tab to manage:
 - Full-size math for the current tab
 - Downloads
 - Session import/export
-- Backups of all tabs
+- Workspace backups including closed documents
 - Features and help
 
 Full-size math defaults to on for new tabs. Each tab remembers its own setting.
@@ -102,7 +102,10 @@ Keyboard shortcuts:
 | Undo | Cmd-Z | Ctrl-Z |
 | Redo | Cmd-Shift-Z | Ctrl-Shift-Z or Ctrl-Y |
 
-Undo/redo history survives reloads. There is no application-imposed edit-count cap, but browser storage limits still apply.
+Open **Files** to find saved documents. Existing tabs migrate to the workspace root. Closing a tab keeps the document. Use **…** beside any folder or document to rename it, move it, or change its history setting. Choose **Workspace root** to move it out of a folder. Moving a folder moves its contents.
+
+**Files → History** sets the default for saving undo history across reloads. Documents inherit the nearest folder setting unless overridden. Turning persistence off removes saved undo history while keeping the current text and in-memory undo. The size indicator estimates the serialized workspace, excluding browser overhead and recovery copies.
+There is no application-imposed edit-count cap, but browser storage limits still apply.
 
 Browser storage is not a permanent backup. Clearing browser data, using a different browser profile, or moving the editor may make saved work unavailable. Export JSON backups regularly.
 
@@ -123,8 +126,8 @@ Markdown remains Markdown in this download. The editor does not convert the docu
 ### Sessions
 
 - **Export session:** backs up the current tab, including its images and undo/redo history.
-- **Export all tabs:** backs up every open tab.
-- **Import session:** opens a single-session backup in a new tab when space is available. Importing an all-tabs backup restores its saved set of tabs.
+- **Export workspace:** backs up folders, open and closed documents, and persistent history.
+- **Import session:** opens a single-session backup in a new tab when space is available. Importing a workspace or legacy all-tabs backup replaces the workspace after confirmation.
 
 Keep exported JSON files somewhere separate from the browser.
 

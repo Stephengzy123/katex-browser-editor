@@ -104,13 +104,43 @@
   };
   const menu = $('suggestions');
   const examples = {
-    frac:'{a}{b}', dfrac:'{a}{b}', tfrac:'{a}{b}', sqrt:'{x}', binom:'{n}{k}',
-    sum:'_{i=1}^n', prod:'_{i=1}^n', int:'_a^b', lim:'_{x\\to 0}',
+    frac:'{a}{b}', dfrac:'{a}{b}', tfrac:'{a}{b}', binom:'{n}{k}',
     overline:'{AB}', vec:'{v}', hat:'{x}', bar:'{x}', boxed:'{x}',
     mathbb:'{R}', mathcal:'{F}', mathbf:'{x}', mathrm:'{x}', text:'{text}'
   };
   const symbols = 'alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega infty partial nabla pm mp times div cdot circ leq geq neq approx equiv sim cong propto parallel perp angle triangle degree forall exists in notin subset subseteq supset cup cap emptyset to rightarrow leftarrow implies iff sin cos tan arcsin arccos arctan log ln exp gcd det max min dots cdots ldots ddots iddots vdots quad qquad';
-  const commands = [...Object.keys(examples),...symbols.split(' ')];
+  const bounds = [
+    {suffix:'',sample:''},
+    {suffix:'_{}^{}',sample:'_{i=1}^{n}',label:'Lower and upper'},
+    {suffix:'_{}',sample:'_{i\\in S}',label:'Index only'}
+  ];
+  const arrows = [
+    {suffix:'{}',sample:'{f}',label:'Label above'},
+    {suffix:'[]{}',sample:'[g]{f}',label:'Below and above'}
+  ];
+  const variants = {
+    sqrt:[
+      {suffix:'{}',sample:'{x}',label:'Square root'},
+      {suffix:'[]{}',sample:'[n]{x}',label:'Nth root'}
+    ],
+    sum:bounds,
+    prod:bounds,
+    int:[
+      {suffix:'',sample:'',label:'Indefinite integral'},
+      {suffix:'_{}^{}',sample:'_a^b',label:'Definite integral'}
+    ],
+    lim:[
+      {suffix:'',sample:''},
+      {suffix:'_{{}\\to {}}',sample:'_{x\\to 0}',label:'Approach a value'}
+    ],
+    log:[
+      {suffix:'',sample:''},
+      {suffix:'_{}',sample:'_{2}',label:'With base'}
+    ],
+    xrightarrow:arrows,
+    xleftarrow:arrows
+  };
+  const commands = [...new Set([...Object.keys(examples),...Object.keys(variants),...symbols.split(' ')])];
   let selected, matches, start;
   function hide() {
     menu.hidden = true;
@@ -144,7 +174,7 @@
     replaceSource(text,start,source.selectionEnd);
     const fields = [];
     for (let i=0;i<suffix.length;i++) {
-      if (suffix[i]!=='{' && suffix[i]!=='[') continue;
+      if (!['{}','[]'].includes(suffix.slice(i,i+2))) continue;
       const at = start+command.length+i+1;
       fields.push({start:at,end:at});
     }
@@ -191,12 +221,9 @@
     start = offset-match[1].length-1;
     if (mode.value==='document' && !inMathAt(source.value,start)) return;
     const prefix = match[1];
-    if (commands.includes(prefix) && prefix!=='sqrt') return;
+    if (commands.includes(prefix) && !Object.hasOwn(variants,prefix)) return;
     matches = commands.filter(name=>name.startsWith(prefix)).flatMap(name=>{
-      if (name==='sqrt') return [
-        {name,suffix:'{}',sample:'{x}',label:'Square root'},
-        {name,suffix:'[]{}',sample:'[n]{x}',label:'Nth root'}
-      ];
+      if (variants[name]) return variants[name].map(option=>({name,...option}));
       const sample = examples[name] || '';
       const suffix = sample.startsWith('{') ? sample.replace(/\{[^}]*\}/g,'{}') : '';
       return [{name,suffix,sample}];

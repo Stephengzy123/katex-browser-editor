@@ -534,7 +534,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 </details>
 <details><summary>Writing and formatting</summary>
 <p>Drag the divider or use its arrow keys to resize. Double-click to reset. Preview zoom applies only on screen.</p>
-<p>Type a backslash and a letter in math for suggestions. Use ↑ and ↓ to choose, Tab or Enter to insert, and Escape to dismiss. Type <code>\sq</code> to choose a square root or nth root. Tab moves through the fields and exits the formula. Shift+Tab goes back.</p>
+<p>Type a backslash and a letter in math for suggestions. Use ↑ and ↓ to choose, Tab or Enter to insert, and Escape to dismiss. Type <code>\sq</code> to choose a square root or nth root. Use <code>\sum</code> or <code>\prod</code> for bounds, <code>\int</code> for definite or indefinite integrals, <code>\lim</code> for a limit and <code>\log</code> for a base. Choose one or two labels for <code>\xrightarrow</code> or <code>\xleftarrow</code>. Tab moves through the fields and exits the formula. Shift+Tab goes back.</p>
 <p><strong>Equation:</strong> type LaTeX directly, for example <code>\frac{a}{b}</code>, without dollar signs.</p>
 <p><strong>Text + math:</strong> mix plain text with <code>$inline math$</code> or <code>$$display math$$</code>. Also supports <code>\(…\)</code> and <code>\[…\]</code>.</p>
 <p><strong>Insert notation</strong> builds formulas from editable fields. <strong>Format</strong> formats selected text or inserts a block at the cursor. Alignment, centered equations, matrices and cases are available.</p>
@@ -2408,13 +2408,43 @@ setHelperTab('notation');render();initializeSession();
   };
   const menu = $('suggestions');
   const examples = {
-    frac:'{a}{b}', dfrac:'{a}{b}', tfrac:'{a}{b}', sqrt:'{x}', binom:'{n}{k}',
-    sum:'_{i=1}^n', prod:'_{i=1}^n', int:'_a^b', lim:'_{x\\to 0}',
+    frac:'{a}{b}', dfrac:'{a}{b}', tfrac:'{a}{b}', binom:'{n}{k}',
     overline:'{AB}', vec:'{v}', hat:'{x}', bar:'{x}', boxed:'{x}',
     mathbb:'{R}', mathcal:'{F}', mathbf:'{x}', mathrm:'{x}', text:'{text}'
   };
   const symbols = 'alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega infty partial nabla pm mp times div cdot circ leq geq neq approx equiv sim cong propto parallel perp angle triangle degree forall exists in notin subset subseteq supset cup cap emptyset to rightarrow leftarrow implies iff sin cos tan arcsin arccos arctan log ln exp gcd det max min dots cdots ldots ddots iddots vdots quad qquad';
-  const commands = [...Object.keys(examples),...symbols.split(' ')];
+  const bounds = [
+    {suffix:'',sample:''},
+    {suffix:'_{}^{}',sample:'_{i=1}^{n}',label:'Lower and upper'},
+    {suffix:'_{}',sample:'_{i\\in S}',label:'Index only'}
+  ];
+  const arrows = [
+    {suffix:'{}',sample:'{f}',label:'Label above'},
+    {suffix:'[]{}',sample:'[g]{f}',label:'Below and above'}
+  ];
+  const variants = {
+    sqrt:[
+      {suffix:'{}',sample:'{x}',label:'Square root'},
+      {suffix:'[]{}',sample:'[n]{x}',label:'Nth root'}
+    ],
+    sum:bounds,
+    prod:bounds,
+    int:[
+      {suffix:'',sample:'',label:'Indefinite integral'},
+      {suffix:'_{}^{}',sample:'_a^b',label:'Definite integral'}
+    ],
+    lim:[
+      {suffix:'',sample:''},
+      {suffix:'_{{}\\to {}}',sample:'_{x\\to 0}',label:'Approach a value'}
+    ],
+    log:[
+      {suffix:'',sample:''},
+      {suffix:'_{}',sample:'_{2}',label:'With base'}
+    ],
+    xrightarrow:arrows,
+    xleftarrow:arrows
+  };
+  const commands = [...new Set([...Object.keys(examples),...Object.keys(variants),...symbols.split(' ')])];
   let selected, matches, start;
   function hide() {
     menu.hidden = true;
@@ -2448,7 +2478,7 @@ setHelperTab('notation');render();initializeSession();
     replaceSource(text,start,source.selectionEnd);
     const fields = [];
     for (let i=0;i<suffix.length;i++) {
-      if (suffix[i]!=='{' && suffix[i]!=='[') continue;
+      if (!['{}','[]'].includes(suffix.slice(i,i+2))) continue;
       const at = start+command.length+i+1;
       fields.push({start:at,end:at});
     }
@@ -2495,12 +2525,9 @@ setHelperTab('notation');render();initializeSession();
     start = offset-match[1].length-1;
     if (mode.value==='document' && !inMathAt(source.value,start)) return;
     const prefix = match[1];
-    if (commands.includes(prefix) && prefix!=='sqrt') return;
+    if (commands.includes(prefix) && !Object.hasOwn(variants,prefix)) return;
     matches = commands.filter(name=>name.startsWith(prefix)).flatMap(name=>{
-      if (name==='sqrt') return [
-        {name,suffix:'{}',sample:'{x}',label:'Square root'},
-        {name,suffix:'[]{}',sample:'[n]{x}',label:'Nth root'}
-      ];
+      if (variants[name]) return variants[name].map(option=>({name,...option}));
       const sample = examples[name] || '';
       const suffix = sample.startsWith('{') ? sample.replace(/\{[^}]*\}/g,'{}') : '';
       return [{name,suffix,sample}];
@@ -2589,7 +2616,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="26" data-digest="0c49857c762e0abf5ca510c7b3cfa4b532051c9fc7ff0eb34d1ddb25887851a2">(() => {
+</script><script data-build="27" data-digest="f414d5b640ef468631196bc9034be4b56659ea58b3e84481e4e23a4538e3844e">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

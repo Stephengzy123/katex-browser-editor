@@ -162,3 +162,17 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #tree .drop-target[data-edge]{outline:none;background:transparent}
 #tree .drop-target[data-edge=before]{box-shadow:inset 0 2px #6389c4}
 #tree .drop-target[data-edge=after]{box-shadow:inset 0 -2px #6389c4}
+#usage{background:transparent;color:inherit;border:0;border-top:1px solid #8885;text-align:left;padding:10px 0 0}
+#usage:hover{text-decoration:underline}
+#storage-dialog{width:min(500px,92vw);max-height:80vh;overflow:auto}
+.storage-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;font-variant-numeric:tabular-nums}
+.storage-row span:first-child{overflow-wrap:anywhere}
+.storage-row span:last-child{white-space:nowrap}
+#storage-summary .storage-row:first-child{font-weight:600;margin-bottom:8px}
+#storage-summary progress{flex:1;min-width:0;height:10px;accent-color:#5984c3}
+#storage-summary progress+span{min-width:78px;text-align:right}
+#storage-summary .storage-row:last-child{border-top:1px solid #8885;margin-top:8px}
+#storage-files details{border-top:1px solid #8885}
+#storage-files summary{cursor:pointer}
+#storage-files summary .storage-row{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}
+#storage-files details>.storage-row{padding-left:24px;font-size:14px}

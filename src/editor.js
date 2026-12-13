@@ -276,14 +276,78 @@ function savedDocument(tab) {
   return {...tab, session:{...session, base, edits:[], index:0}};
 }
 
+function formatSize(bytes) {
+  if (bytes<1024) return bytes+' B';
+  if (bytes<1048576) return (bytes/1024).toFixed(1)+' KB';
+  return (bytes/1048576).toFixed(1)+' MB';
+}
+function storedBytes(value) {
+  return new Blob([JSON.stringify(value)]).size;
+}
+function storageRow(label,bytes) {
+  const row = document.createElement('div');
+  row.className = 'storage-row';
+  const name = document.createElement('span');
+  name.textContent = label;
+  const size = document.createElement('span');
+  size.textContent = formatSize(bytes);
+  row.append(name,size);
+  return row;
+}
+$('usage').onclick = () => {
+  const data = workspaceData();
+  const total = storedBytes(data);
+  const totals = {Source:0,Images:0,History:0,Other:total};
+  let trash = 0;
+  const files = data.tabs.map(tab=>{
+    const {source,images,base,edits} = tab.session;
+    const bytes = storedBytes(tab);
+    const parts = {
+      Source:storedBytes(source)-2,
+      Images:storedBytes(images || {})-2,
+      History:edits.length ? storedBytes(base)+storedBytes(edits) : 0
+    };
+    const content = parts.Source+parts.Images+parts.History;
+    for (const key of Object.keys(parts)) totals[key]+=parts[key];
+    totals.Other-=content;
+    parts.Other=bytes-content;
+    const path = [...folderPath(tab),tab].map(entry=>entry.name).join(' / ');
+    const deleted = inTrash(tab);
+    if (deleted) trash+=bytes;
+    return {path:(deleted?'Trash / ':'')+path,bytes,parts};
+  });
+  const summary = $('storage-summary');
+  summary.replaceChildren(storageRow('Workspace',total));
+  for (const [key,bytes] of Object.entries(totals)) {
+    const row = storageRow(key,bytes);
+    const meter = document.createElement('progress');
+    meter.max = total;
+    meter.value = bytes;
+    meter.setAttribute('aria-label',key);
+    row.firstChild.after(meter);
+    summary.append(row);
+  }
+  summary.append(storageRow('Included in total · Trash',trash));
+  const list = $('storage-files');
+  list.replaceChildren();
+  for (const file of files.sort((a,b)=>b.bytes-a.bytes)) {
+    const details = document.createElement('details');
+    const heading = document.createElement('summary');
+    heading.append(storageRow(file.path,file.bytes));
+    details.append(heading);
+    for (const [key,bytes] of Object.entries(file.parts)) details.append(storageRow(key,bytes));
+    list.append(details);
+  }
+  $('storage-dialog').showModal();
+};
+$('close-storage').onclick = () => $('storage-dialog').close();
+
 let usageTimer;
 function measureWorkspace(data) {
   clearTimeout(usageTimer);
   if ($('files').hidden) return;
   usageTimer = setTimeout(() => {
-    const bytes = new Blob([JSON.stringify(data)]).size;
-    $('usage').textContent = 'Workspace ≈ ' + (bytes<1048576 ? Math.ceil(bytes/1024)+' KB' : (bytes/1048576).toFixed(1)+' MB');
-    $('usage').title = 'Estimated size of saved documents, images and history, excluding browser overhead and recovery copies';
+    $('usage').textContent = 'Workspace ≈ '+formatSize(storedBytes(data))+' ›';
   }, 400);
 }
 

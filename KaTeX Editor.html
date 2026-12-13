@@ -293,6 +293,20 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #tree .drop-target[data-edge]{outline:none;background:transparent}
 #tree .drop-target[data-edge=before]{box-shadow:inset 0 2px #6389c4}
 #tree .drop-target[data-edge=after]{box-shadow:inset 0 -2px #6389c4}
+#usage{background:transparent;color:inherit;border:0;border-top:1px solid #8885;text-align:left;padding:10px 0 0}
+#usage:hover{text-decoration:underline}
+#storage-dialog{width:min(500px,92vw);max-height:80vh;overflow:auto}
+.storage-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;font-variant-numeric:tabular-nums}
+.storage-row span:first-child{overflow-wrap:anywhere}
+.storage-row span:last-child{white-space:nowrap}
+#storage-summary .storage-row:first-child{font-weight:600;margin-bottom:8px}
+#storage-summary progress{flex:1;min-width:0;height:10px;accent-color:#5984c3}
+#storage-summary progress+span{min-width:78px;text-align:right}
+#storage-summary .storage-row:last-child{border-top:1px solid #8885;margin-top:8px}
+#storage-files details{border-top:1px solid #8885}
+#storage-files summary{cursor:pointer}
+#storage-files summary .storage-row{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}
+#storage-files details>.storage-row{padding-left:24px;font-size:14px}
 </style></head><body>
 <h1>KaTeX editor</h1><p id="editor-update" role="status" hidden><span id="update-message">A new editor version is available.</span> <button id="update-now">Update now</button> <button id="download-update">Download copy</button> <button id="update-later">Later</button></p>
 <aside id="files" hidden>
@@ -303,8 +317,15 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 </div>
 <input id="find-file" type="search" placeholder="Search documents" aria-label="Search documents">
 <div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button></div>
-<div id="root-drop">Workspace root</div><div id="tree"></div><small id="usage"></small>
+<div id="root-drop">Workspace root</div><div id="tree"></div><button id="usage" aria-haspopup="dialog">Workspace storage ›</button>
 </aside>
+<dialog id="storage-dialog" aria-labelledby="storage-title">
+<div class="dialog-head"><h2 id="storage-title">Workspace storage</h2><button id="close-storage">Close</button></div>
+<div id="storage-summary"></div>
+<p class="hint">Estimated saved data, including closed documents and Trash. Other includes document settings, baseline copies and folder data. Browser overhead and recovery copies are excluded.</p>
+<h3>Largest documents</h3>
+<div id="storage-files"></div>
+</dialog>
 <dialog id="file-dialog">
 <form id="file-form">
 <h2 id="file-title"></h2>
@@ -634,14 +655,78 @@ function savedDocument(tab) {
   return {...tab, session:{...session, base, edits:[], index:0}};
 }
 
+function formatSize(bytes) {
+  if (bytes<1024) return bytes+' B';
+  if (bytes<1048576) return (bytes/1024).toFixed(1)+' KB';
+  return (bytes/1048576).toFixed(1)+' MB';
+}
+function storedBytes(value) {
+  return new Blob([JSON.stringify(value)]).size;
+}
+function storageRow(label,bytes) {
+  const row = document.createElement('div');
+  row.className = 'storage-row';
+  const name = document.createElement('span');
+  name.textContent = label;
+  const size = document.createElement('span');
+  size.textContent = formatSize(bytes);
+  row.append(name,size);
+  return row;
+}
+$('usage').onclick = () => {
+  const data = workspaceData();
+  const total = storedBytes(data);
+  const totals = {Source:0,Images:0,History:0,Other:total};
+  let trash = 0;
+  const files = data.tabs.map(tab=>{
+    const {source,images,base,edits} = tab.session;
+    const bytes = storedBytes(tab);
+    const parts = {
+      Source:storedBytes(source)-2,
+      Images:storedBytes(images || {})-2,
+      History:edits.length ? storedBytes(base)+storedBytes(edits) : 0
+    };
+    const content = parts.Source+parts.Images+parts.History;
+    for (const key of Object.keys(parts)) totals[key]+=parts[key];
+    totals.Other-=content;
+    parts.Other=bytes-content;
+    const path = [...folderPath(tab),tab].map(entry=>entry.name).join(' / ');
+    const deleted = inTrash(tab);
+    if (deleted) trash+=bytes;
+    return {path:(deleted?'Trash / ':'')+path,bytes,parts};
+  });
+  const summary = $('storage-summary');
+  summary.replaceChildren(storageRow('Workspace',total));
+  for (const [key,bytes] of Object.entries(totals)) {
+    const row = storageRow(key,bytes);
+    const meter = document.createElement('progress');
+    meter.max = total;
+    meter.value = bytes;
+    meter.setAttribute('aria-label',key);
+    row.firstChild.after(meter);
+    summary.append(row);
+  }
+  summary.append(storageRow('Included in total · Trash',trash));
+  const list = $('storage-files');
+  list.replaceChildren();
+  for (const file of files.sort((a,b)=>b.bytes-a.bytes)) {
+    const details = document.createElement('details');
+    const heading = document.createElement('summary');
+    heading.append(storageRow(file.path,file.bytes));
+    details.append(heading);
+    for (const [key,bytes] of Object.entries(file.parts)) details.append(storageRow(key,bytes));
+    list.append(details);
+  }
+  $('storage-dialog').showModal();
+};
+$('close-storage').onclick = () => $('storage-dialog').close();
+
 let usageTimer;
 function measureWorkspace(data) {
   clearTimeout(usageTimer);
   if ($('files').hidden) return;
   usageTimer = setTimeout(() => {
-    const bytes = new Blob([JSON.stringify(data)]).size;
-    $('usage').textContent = 'Workspace ≈ ' + (bytes<1048576 ? Math.ceil(bytes/1024)+' KB' : (bytes/1048576).toFixed(1)+' MB');
-    $('usage').title = 'Estimated size of saved documents, images and history, excluding browser overhead and recovery copies';
+    $('usage').textContent = 'Workspace ≈ '+formatSize(storedBytes(data))+' ›';
   }, 400);
 }
 
@@ -1893,7 +1978,7 @@ setHelperTab('notation');render();initializeSession();
   window.addEventListener('resize',hide);
   window.addEventListener('scroll',hide);
 })();
-</script><script data-build="7" data-digest="306232fb62f88a0a2a14f42b2e1846cab5013f1446d5bf17a92a4dee88e22e24">(() => {
+</script><script data-build="8" data-digest="d9d49da6bf0353553b108b8f8b98043d5d41b478c77b21cbb6ef928f76bca6d0">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

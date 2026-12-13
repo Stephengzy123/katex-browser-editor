@@ -138,8 +138,15 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 </div>
 <input id="find-file" type="search" placeholder="Search documents" aria-label="Search documents">
 <div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button></div>
-<div id="root-drop">Workspace root</div><div id="tree"></div><small id="usage"></small>
+<div id="root-drop">Workspace root</div><div id="tree"></div><button id="usage" aria-haspopup="dialog">Workspace storage ›</button>
 </aside>
+<dialog id="storage-dialog" aria-labelledby="storage-title">
+<div class="dialog-head"><h2 id="storage-title">Workspace storage</h2><button id="close-storage">Close</button></div>
+<div id="storage-summary"></div>
+<p class="hint">Estimated saved data, including closed documents and Trash. Other includes document settings, baseline copies and folder data. Browser overhead and recovery copies are excluded.</p>
+<h3>Largest documents</h3>
+<div id="storage-files"></div>
+</dialog>
 <dialog id="file-dialog">
 <form id="file-form">
 <h2 id="file-title"></h2>

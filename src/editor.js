@@ -160,6 +160,11 @@ function validCaret(value,length){return value&&Number.isInteger(value.start)&&N
 function normalizeSession(value){
   const invalid=()=>{throw Error('This file is not a valid KaTeX editor session.');};
   if(!value||value.format!==sessionFormat||!['equation','document'].includes(value.mode)||!['light','dark'].includes(value.theme))invalid();
+  // Version 3 shares the current source with an identical undo baseline.
+  if (value.version===3) {
+    if (typeof value.source!=='string' || !value.base || Object.hasOwn(value.base,'source')) invalid();
+    value = {...value, version:2, base:{...value.base, source:value.source}};
+  }
   if(value.version===1){
     const history=value.history;
     if(!history||!Array.isArray(history.entries)||!history.entries.length||!Number.isInteger(history.index)||history.index<0||history.index>=history.entries.length)invalid();
@@ -268,12 +273,20 @@ function folderPath(item) {
   return path;
 }
 
+function compactSession(session) {
+  if (session.base.source !== session.source) return session;
+  const {start,end,direction} = session.base;
+  return {...session, version:3, base:{start,end,direction}};
+}
+
 function savedDocument(tab) {
   const rule = [tab, ...folderPath(tab).reverse()].find(item => ['on','off'].includes(item.history));
-  if (rule ? rule.history === 'on' : defaultHistory) return {...tab};
+  const keepHistory = rule ? rule.history === 'on' : defaultHistory;
   const session = tab.session;
-  const base = {source:session.source, start:0, end:0, direction:'none', ...session.selection};
-  return {...tab, session:{...session, base, edits:[], index:0}};
+  if (keepHistory) return {...tab, session:compactSession(session)};
+  const base = validCaret(session.selection,session.source.length)
+    ? session.selection : {start:0,end:0,direction:'none'};
+  return {...tab, session:{...session, version:3, base, edits:[], index:0}};
 }
 
 function formatSize(bytes) {
@@ -881,9 +894,9 @@ function save(){
 }
 
 function downloadSession(value,filename=downloadName()+'.json'){
-  const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-$('export-session').addEventListener('click',()=>{if(!sessionReady)return;downloadSession(sessionData());$('status').textContent='Session exported with undo/redo history.';});
+$('export-session').addEventListener('click',()=>{if(!sessionReady)return;downloadSession(compactSession(sessionData()));$('status').textContent='Session exported with undo/redo history.';});
 $('import-session').addEventListener('click',()=>{if(sessionReady){$('session-file').click();}});
 $('session-file').addEventListener('change',async event=>{
   const file=event.target.files[0];if(!file)return;

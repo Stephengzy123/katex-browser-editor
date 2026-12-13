@@ -253,7 +253,7 @@ function writeDatabase(workspace,value){return new Promise((resolve,reject)=>{
   const transaction=sessionDatabase.transaction('sessions','readwrite');transaction.objectStore('sessions').put(workspace,'workspace');transaction.objectStore('sessions').put(value,'current');transaction.oncomplete=resolve;transaction.onerror=()=>reject(transaction.error);transaction.onabort=()=>reject(transaction.error||Error('Session storage was interrupted.'));
 });}
 const workspaceKey='local-katex-editor:workspace:v1',workspaceFormat='local-katex-editor-workspace';
-let folders=[], defaultHistory=true;
+let folders=[], defaultHistory=true, defaultFont='sans';
 let workspaceTabs=[],activeTabId=null;
 function normalizedName(value,fallback='Untitled'){
   return typeof value==='string'&&value.trim()?value.replace(/[\r\n\t]+/g,' ').trim().slice(0,80):fallback;
@@ -778,7 +778,8 @@ function editFile(item,field=null) {
   captureActiveTab();
   const font = $('document-font');
   const math = $('full-size-math');
-  font.value = item?.session?.documentFont==='serif'?'serif':'sans';
+  $('font-label').textContent = item ? 'Document font' : 'Font for new documents';
+  font.value = item ? (item.session?.documentFont==='serif'?'serif':'sans') : defaultFont;
   math.checked = item?.session?.fullSizeMath!==false;
   const creating = item && !item.name;
   $('file-title').textContent = !item ? 'Workspace defaults' : creating ? 'New folder' : item.session ? 'Document' : 'Folder';
@@ -807,7 +808,8 @@ function editFile(item,field=null) {
   function showFields(only) {
     $('file-title').textContent = only ? fields[only] : title;
     for (const id of Object.keys(fields)) {
-      const applicable = ['document-font','full-size-math'].includes(id) ? item?.session :
+      const applicable = id==='document-font' ? !item || item.session :
+        id==='full-size-math' ? item?.session :
         ['file-name','destination'].includes(id) ? item : true;
       $(id).parentElement.hidden = !applicable || Boolean(only && id!==only);
     }
@@ -847,6 +849,7 @@ function editFile(item,field=null) {
         folders.push(item);
       }
     } else {
+      defaultFont = font.value;
       defaultHistory = history.value==='on';
       scrollSync.checked = sync.value==='on';
       rememberScrollDefault();
@@ -858,7 +861,7 @@ function editFile(item,field=null) {
   if (field==='file-name') name.select();
 }
 
-function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,defaultScrollSync:scrollSync.checked,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
+function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,defaultFont,defaultScrollSync:scrollSync.checked,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
 function normalizeWorkspace(value){
   if(!value||![1,2].includes(value.version)||value.format!==workspaceFormat||!Array.isArray(value.tabs)||!['light','dark'].includes(value.theme))throw Error('This is not a valid KaTeX tabs backup.');
   const ids=new Set();
@@ -943,6 +946,7 @@ function restoreTab(tab,theme){
   render();historyStatus();renderTabs();source.scrollTop=tab.view?.sourceScroll||0;preview.scrollTop=tab.view?.previewScroll||0;
 }
 function restoreWorkspace(value){const data=normalizeWorkspace(value);folders=data.folders;defaultHistory=data.defaultHistory;workspaceTabs=data.tabs;activeTabId=data.activeId;
+  defaultFont = data.defaultFont==='serif'?'serif':'sans';
   if (typeof data.defaultScrollSync==='boolean') scrollSync.checked=data.defaultScrollSync;
   if (activeTab()) restoreTab(activeTab(),data.theme);
   else {
@@ -959,7 +963,7 @@ function addTab(session=null,name=null,parent=null,history='inherit',scrollSync=
   captureActiveTab();
   let number=1;while(workspaceTabs.some(tab=>tab.name==='Untitled '+number))number++;
   const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';
-  const value=session?normalizeSession(session):{format:sessionFormat,version:2,source:'',base:{source:'',start:0,end:0,direction:'none'},edits:[],index:0,mode:mode.value,theme,fullSizeMath:true,images:Object.create(null)};
+  const value=session?normalizeSession(session):{format:sessionFormat,version:2,source:'',base:{source:'',start:0,end:0,direction:'none'},edits:[],index:0,mode:mode.value,theme,documentFont:defaultFont,fullSizeMath:true,images:Object.create(null)};
   const tab={id:crypto.randomUUID(),parent,history,scrollSync,name:normalizedName(name||value.name,'Untitled '+number),session:value,view:{}};workspaceTabs.push(tab);activeTabId=tab.id;restoreTab(tab,theme);save();source.focus();return true;
 }
 $('new-tab').addEventListener('click',()=>addTab());

@@ -489,7 +489,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <label>Save undo history across sessions<select id="keep-history"><option value="inherit">Inherit</option><option value="on">On</option><option value="off">Off</option></select></label>
 <small id="history-note">Off clears saved history for affected documents. Undo still works until reload.</small>
 <label>Follow source scrolling<select id="file-scroll"><option value="inherit">Inherit</option><option value="on">On</option><option value="off">Off</option></select></label>
-<label class="preview-setting">Document font <select id="document-font"><option value="sans">Sans serif</option><option value="serif">Serif (LaTeX)</option></select></label><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math</label>
+<label class="preview-setting"><span id="font-label">Document font</span> <select id="document-font"><option value="sans">Sans serif</option><option value="serif">Serif (LaTeX)</option></select></label><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math</label>
 <button type="button" id="all-settings">View all settings</button>
 <div class="actions"><button type="button" id="remove-file">Move to Trash</button><button type="button" id="cancel-file">Cancel</button><button>Save</button></div>
 </form></dialog>
@@ -530,7 +530,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <section class="features-section"><details id="features-help"><summary>Features &amp; help</summary><div id="help">
 <details><summary>Document settings and defaults</summary>
 <p>Choose <strong>Document settings</strong> to change the active document’s name, folder, font, full-size math, scroll sync or history. Serif uses the bundled KaTeX font. Font and math size apply to the preview and PDF.</p>
-<p>In <strong>Files → Defaults</strong>, set scroll sync and saved undo history for the workspace. Inherit uses the nearest folder setting, then the workspace default. Use the ⋯ menu on a folder or document to override either setting. Choose <strong>View all settings</strong> to see them together.</p>
+<p>In <strong>Files → Defaults</strong>, choose the font for new documents. Existing documents, duplicates and imports keep their fonts. You can also set scroll sync and saved undo history for the workspace. Inherit uses the nearest folder setting, then the workspace default. Use the ⋯ menu on a folder or document to override either setting. Choose <strong>View all settings</strong> to see them together.</p>
 </details>
 <details><summary>Writing and formatting</summary>
 <p>Drag the divider or use its arrow keys to resize. Double-click to reset. Preview zoom applies only on screen.</p>
@@ -827,7 +827,7 @@ function writeDatabase(workspace,value){return new Promise((resolve,reject)=>{
   const transaction=sessionDatabase.transaction('sessions','readwrite');transaction.objectStore('sessions').put(workspace,'workspace');transaction.objectStore('sessions').put(value,'current');transaction.oncomplete=resolve;transaction.onerror=()=>reject(transaction.error);transaction.onabort=()=>reject(transaction.error||Error('Session storage was interrupted.'));
 });}
 const workspaceKey='local-katex-editor:workspace:v1',workspaceFormat='local-katex-editor-workspace';
-let folders=[], defaultHistory=true;
+let folders=[], defaultHistory=true, defaultFont='sans';
 let workspaceTabs=[],activeTabId=null;
 function normalizedName(value,fallback='Untitled'){
   return typeof value==='string'&&value.trim()?value.replace(/[\r\n\t]+/g,' ').trim().slice(0,80):fallback;
@@ -1352,7 +1352,8 @@ function editFile(item,field=null) {
   captureActiveTab();
   const font = $('document-font');
   const math = $('full-size-math');
-  font.value = item?.session?.documentFont==='serif'?'serif':'sans';
+  $('font-label').textContent = item ? 'Document font' : 'Font for new documents';
+  font.value = item ? (item.session?.documentFont==='serif'?'serif':'sans') : defaultFont;
   math.checked = item?.session?.fullSizeMath!==false;
   const creating = item && !item.name;
   $('file-title').textContent = !item ? 'Workspace defaults' : creating ? 'New folder' : item.session ? 'Document' : 'Folder';
@@ -1381,7 +1382,8 @@ function editFile(item,field=null) {
   function showFields(only) {
     $('file-title').textContent = only ? fields[only] : title;
     for (const id of Object.keys(fields)) {
-      const applicable = ['document-font','full-size-math'].includes(id) ? item?.session :
+      const applicable = id==='document-font' ? !item || item.session :
+        id==='full-size-math' ? item?.session :
         ['file-name','destination'].includes(id) ? item : true;
       $(id).parentElement.hidden = !applicable || Boolean(only && id!==only);
     }
@@ -1421,6 +1423,7 @@ function editFile(item,field=null) {
         folders.push(item);
       }
     } else {
+      defaultFont = font.value;
       defaultHistory = history.value==='on';
       scrollSync.checked = sync.value==='on';
       rememberScrollDefault();
@@ -1432,7 +1435,7 @@ function editFile(item,field=null) {
   if (field==='file-name') name.select();
 }
 
-function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,defaultScrollSync:scrollSync.checked,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
+function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,defaultFont,defaultScrollSync:scrollSync.checked,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
 function normalizeWorkspace(value){
   if(!value||![1,2].includes(value.version)||value.format!==workspaceFormat||!Array.isArray(value.tabs)||!['light','dark'].includes(value.theme))throw Error('This is not a valid KaTeX tabs backup.');
   const ids=new Set();
@@ -1517,6 +1520,7 @@ function restoreTab(tab,theme){
   render();historyStatus();renderTabs();source.scrollTop=tab.view?.sourceScroll||0;preview.scrollTop=tab.view?.previewScroll||0;
 }
 function restoreWorkspace(value){const data=normalizeWorkspace(value);folders=data.folders;defaultHistory=data.defaultHistory;workspaceTabs=data.tabs;activeTabId=data.activeId;
+  defaultFont = data.defaultFont==='serif'?'serif':'sans';
   if (typeof data.defaultScrollSync==='boolean') scrollSync.checked=data.defaultScrollSync;
   if (activeTab()) restoreTab(activeTab(),data.theme);
   else {
@@ -1533,7 +1537,7 @@ function addTab(session=null,name=null,parent=null,history='inherit',scrollSync=
   captureActiveTab();
   let number=1;while(workspaceTabs.some(tab=>tab.name==='Untitled '+number))number++;
   const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';
-  const value=session?normalizeSession(session):{format:sessionFormat,version:2,source:'',base:{source:'',start:0,end:0,direction:'none'},edits:[],index:0,mode:mode.value,theme,fullSizeMath:true,images:Object.create(null)};
+  const value=session?normalizeSession(session):{format:sessionFormat,version:2,source:'',base:{source:'',start:0,end:0,direction:'none'},edits:[],index:0,mode:mode.value,theme,documentFont:defaultFont,fullSizeMath:true,images:Object.create(null)};
   const tab={id:crypto.randomUUID(),parent,history,scrollSync,name:normalizedName(name||value.name,'Untitled '+number),session:value,view:{}};workspaceTabs.push(tab);activeTabId=tab.id;restoreTab(tab,theme);save();source.focus();return true;
 }
 $('new-tab').addEventListener('click',()=>addTab());
@@ -2620,7 +2624,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="29" data-digest="c60caeab5247aeafef05517512367b73e477b8235307e00c1eb2afee69f81e6c">(() => {
+</script><script data-build="30" data-digest="1f48d1ecb7bacdb1dedc51bfd9b6cfa3fe8a5bde81c604987d8a3a68ba0f6148">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

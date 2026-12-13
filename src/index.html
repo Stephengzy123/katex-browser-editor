@@ -160,7 +160,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <label>Save undo history across sessions<select id="keep-history"><option value="inherit">Inherit</option><option value="on">On</option><option value="off">Off</option></select></label>
 <small id="history-note">Off clears saved history for affected documents. Undo still works until reload.</small>
 <label>Follow source scrolling<select id="file-scroll"><option value="inherit">Inherit</option><option value="on">On</option><option value="off">Off</option></select></label>
-<label class="preview-setting">Document font <select id="document-font"><option value="sans">Sans serif</option><option value="serif">Serif (LaTeX)</option></select></label><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math</label>
+<label class="preview-setting"><span id="font-label">Document font</span> <select id="document-font"><option value="sans">Sans serif</option><option value="serif">Serif (LaTeX)</option></select></label><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math</label>
 <button type="button" id="all-settings">View all settings</button>
 <div class="actions"><button type="button" id="remove-file">Move to Trash</button><button type="button" id="cancel-file">Cancel</button><button>Save</button></div>
 </form></dialog>
@@ -201,7 +201,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <section class="features-section"><details id="features-help"><summary>Features &amp; help</summary><div id="help">
 <details><summary>Document settings and defaults</summary>
 <p>Choose <strong>Document settings</strong> to change the active document’s name, folder, font, full-size math, scroll sync or history. Serif uses the bundled KaTeX font. Font and math size apply to the preview and PDF.</p>
-<p>In <strong>Files → Defaults</strong>, set scroll sync and saved undo history for the workspace. Inherit uses the nearest folder setting, then the workspace default. Use the ⋯ menu on a folder or document to override either setting. Choose <strong>View all settings</strong> to see them together.</p>
+<p>In <strong>Files → Defaults</strong>, choose the font for new documents. Existing documents, duplicates and imports keep their fonts. You can also set scroll sync and saved undo history for the workspace. Inherit uses the nearest folder setting, then the workspace default. Use the ⋯ menu on a folder or document to override either setting. Choose <strong>View all settings</strong> to see them together.</p>
 </details>
 <details><summary>Writing and formatting</summary>
 <p>Drag the divider or use its arrow keys to resize. Double-click to reset. Preview zoom applies only on screen.</p>

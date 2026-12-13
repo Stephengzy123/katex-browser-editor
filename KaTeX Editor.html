@@ -281,13 +281,29 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #suggestions button{display:flex;align-items:center;justify-content:space-between;width:100%;
   padding:6px 10px;border:0;color:inherit;background:transparent;font:14px monospace}
 #suggestions [aria-selected=true],#suggestions button:hover{background:#7899cc44}
+#file-views{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#file-views button{background:transparent;color:inherit;border:1px solid #8885;border-radius:5px}
+#file-views button[aria-pressed=true]{background:#7899cc38;font-weight:600}
+#root-drop{padding:6px;font-size:13px;border-bottom:1px solid #8885}
+#tree .file-row{border-radius:4px}
+#tree [draggable=true] button:first-child{cursor:grab}
+#tree .dragging{opacity:.5}
+#files .drop-target{outline:2px solid #6389c4;outline-offset:-2px;background:#7899cc38}
+#tree button:disabled{opacity:1;cursor:default}
+#tree .drop-target[data-edge]{outline:none;background:transparent}
+#tree .drop-target[data-edge=before]{box-shadow:inset 0 2px #6389c4}
+#tree .drop-target[data-edge=after]{box-shadow:inset 0 -2px #6389c4}
 </style></head><body>
 <h1>KaTeX editor</h1><p id="editor-update" role="status" hidden><span id="update-message">A new editor version is available.</span> <button id="update-now">Update now</button> <button id="download-update">Download copy</button> <button id="update-later">Later</button></p>
 <aside id="files" hidden>
 <div class="file-row"><strong>Files</strong><button id="hide-files" aria-label="Collapse files">×</button></div>
+<div id="file-views" aria-label="File views">
+<button data-view="all">All files</button><button data-view="recent">Recent</button>
+<button data-view="stars">Starred</button><button data-view="trash">Trash</button>
+</div>
 <input id="find-file" type="search" placeholder="Search documents" aria-label="Search documents">
 <div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button></div>
-<div id="tree"></div><small id="usage"></small>
+<div id="root-drop">Workspace root</div><div id="tree"></div><small id="usage"></small>
 </aside>
 <dialog id="file-dialog">
 <form id="file-form">
@@ -296,7 +312,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <label>Move to<select id="destination"></select></label>
 <label>Save undo history across sessions<select id="keep-history"><option value="inherit">Inherit</option><option value="on">On</option><option value="off">Off</option></select></label>
 <small>Off clears saved history for affected documents. Undo still works until reload.</small>
-<div class="actions"><button type="button" id="remove-file">Delete</button><button type="button" id="cancel-file">Cancel</button><button>Save</button></div>
+<div class="actions"><button type="button" id="remove-file">Move to Trash</button><button type="button" id="cancel-file">Cancel</button><button>Save</button></div>
 </form></dialog>
 <div class="tab-bar"><button id="show-files" aria-controls="files" aria-expanded="false" disabled>Files</button><div id="document-tabs" class="document-tabs" role="tablist" aria-label="Documents"></div><button id="new-tab" type="button" disabled>New tab</button><button id="open-settings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog" aria-expanded="false">&#9881;&#65038;</button><span id="tab-count" class="hint">1/10</span></div>
 <div class="toolbar">
@@ -327,7 +343,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <p>In Text + math mode, use <code>**bold**</code>, <code>*italic*</code> or <code>_italic_</code>, <code>~~strikethrough~~</code>, and backticks for inline code. Start a line with <code>#</code>, <code>##</code> or <code>###</code> for a heading, <code>- </code> for a bullet, or <code>1. </code> for a numbered list. Triple backticks make a code block.</p>
 <p>Math inside its delimiters keeps its LaTeX syntax. HTML, links and external Markdown images stay literal text; use Insert image for local images. PDF exports show the formatted result; source downloads preserve what you typed.</p>
 <h3>Tabs and editing</h3>
-<p>Open up to <strong>10 tabs</strong> at once. Closing a tab keeps the document in Files. Use … to move a document or folder and set history preferences. New documents start at the root, each with its own source, images, mode and undo/redo history. Use the pencil on a tab to rename it. That name is used for downloads and suggested as the PDF filename.</p>
+<p>Open up to <strong>10 tabs</strong> at once. Closing a tab keeps the document in Files. Drag documents and folders onto a folder or Workspace root, or use … to move them. Star documents for quick access. Trash keeps deleted items until you permanently delete them. New documents start at the root, each with its own source, images, mode and undo/redo history. Use the pencil on a tab to rename it. That name is used for downloads and suggested as the PDF filename.</p>
 <p><strong>Undo/redo:</strong> Cmd-Z / Cmd-Shift-Z on Mac; Ctrl-Z / Ctrl-Shift-Z or Ctrl-Y elsewhere. New edits replace the redo branch. History saves across reloads in this browser, subject to available browser storage. There is no edit-count cap.</p>
 <p>Expand either panel for more room. The preview scrolls internally. It follows the source box height as it grows or shrinks, with the default preview height as its minimum and a page-height limit. Long text-only LaTeX wraps; PDF export fits wide equations to the page.</p>
 <h3>Images</h3>
@@ -641,7 +657,103 @@ $('show-files').onclick = () => showFiles($('files').hidden);
 $('hide-files').onclick = () => showFiles(false);
 $('find-file').oninput = renderFiles;
 
+let fileView = 'all';
+let draggedFile = null;
+function inTrash(item) {
+  return item.deletedAt || folderPath(item).some(parent=>parent.deletedAt);
+}
+function trashItem(item) {
+  captureActiveTab();
+  item.deletedAt = Date.now();
+  for (const tab of workspaceTabs) if (inTrash(tab)) tab.closed = true;
+  if (activeTab().closed) {
+    activeTabId = null;
+    const next = openTabs()[0];
+    if (next) switchTab(next.id);
+    else addTab();
+  }
+}
+function restoreItem(item) {
+  if (folderPath(item).some(group=>group.deletedAt)) item.parent = null;
+  delete item.deletedAt;
+  for (const group of folderPath(item)) group.collapsed = false;
+  save();
+  renderFiles();
+}
+function purgeItem(item) {
+  if (!confirm('Permanently delete “'+item.name+'”'+(item.session?'':' and its contents')+'? This cannot be undone.')) return;
+  const removed = new Set([item.id]);
+  for (const entry of [...folders,...workspaceTabs]) {
+    // Keep items independently trashed before their parent.
+    const owner = [...folderPath(entry),entry].findLast(node=>node.deletedAt);
+    if (owner===item) removed.add(entry.id);
+  }
+  folders = folders.filter(group=>!removed.has(group.id));
+  workspaceTabs = workspaceTabs.filter(tab=>!removed.has(tab.id));
+  for (const entry of [...folders,...workspaceTabs]) {
+    if (removed.has(entry.parent)) entry.parent = null;
+  }
+  save();
+  renderFiles();
+}
+function documentsIn(parent) {
+  return workspaceTabs.filter(doc=>!doc.deletedAt && (doc.parent??null)===parent)
+    .sort((a,b)=>(a.order??Infinity)-(b.order??Infinity));
+}
+function dropTarget(element, target) {
+  function allowed() {
+    return draggedFile && draggedFile!==target && (!target?.session || draggedFile.session) &&
+      (!target || !folderPath(target).includes(draggedFile));
+  }
+  element.ondragover = event => {
+    if (!allowed()) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    element.classList.add('drop-target');
+    if (target?.session) {
+      const rect = element.getBoundingClientRect();
+      element.dataset.edge = event.clientY < rect.top+rect.height/2 ? 'before' : 'after';
+    }
+  };
+  element.ondragleave = event => {
+    if (!element.contains(event.relatedTarget)) element.classList.remove('drop-target');
+  };
+  element.ondrop = event => {
+    element.classList.remove('drop-target');
+    if (!allowed()) return;
+    event.preventDefault();
+    if (target?.session) {
+      draggedFile.parent = target.parent ?? null;
+      const siblings = documentsIn(draggedFile.parent).filter(doc=>doc!==draggedFile);
+      const index = siblings.indexOf(target) + Number(element.dataset.edge==='after');
+      siblings.splice(index,0,draggedFile);
+      siblings.forEach((doc,order)=>doc.order=order);
+    } else {
+      draggedFile.parent = target?.id ?? null;
+      delete draggedFile.order;
+      if (target) target.collapsed = false;
+    }
+    draggedFile = null;
+    save();
+    renderFiles();
+  };
+}
+dropTarget($('root-drop'),null);
+for (const control of $('file-views').children) {
+  control.onclick = () => {
+    fileView = control.dataset.view;
+    $('find-file').value = '';
+    renderFiles();
+  };
+}
+
 function renderFiles() {
+  for (const control of $('file-views').children) {
+    control.setAttribute('aria-pressed',String(control.dataset.view===fileView));
+  }
+  $('root-drop').hidden = fileView!=='all';
+  $('make-folder').hidden = fileView!=='all';
+  $('find-file').placeholder = fileView==='trash'?'Search trash':'Search documents';
   $('show-files').disabled = !sessionReady;
   if ($('files').hidden) return;
   const tree = $('tree');
@@ -677,19 +789,68 @@ function renderFiles() {
     options.title = 'Manage '+item.name;
     options.setAttribute('aria-label',options.title);
     options.onclick = () => editFile(item);
-    line.append(button,options);
+    line.append(button);
+    if (fileView==='trash') {
+      button.textContent = (folder?'Folder · ':'')+item.name;
+      button.disabled = true;
+      const restore = document.createElement('button');
+      restore.textContent = 'Restore';
+      restore.onclick = () => restoreItem(item);
+      options.textContent = 'Delete';
+      options.title = 'Delete forever';
+      options.setAttribute('aria-label','Delete forever '+item.name);
+      options.onclick = () => purgeItem(item);
+      line.append(restore);
+    } else {
+      if (!folder) {
+        const star = document.createElement('button');
+        star.textContent = item.starred?'★':'☆';
+        star.title = (item.starred?'Unstar ':'Star ')+item.name;
+        star.setAttribute('aria-label',star.title);
+        star.onclick = () => {
+          item.starred = !item.starred;
+          save();
+          renderFiles();
+        };
+        line.append(star);
+      }
+      if (fileView==='all') {
+        line.draggable = true;
+        line.ondragstart = event => {
+          draggedFile = item;
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain',item.name);
+          line.classList.add('dragging');
+        };
+        line.ondragend = () => {
+          draggedFile = null;
+          line.classList.remove('dragging');
+          $('files').querySelectorAll('.drop-target').forEach(el=>el.classList.remove('drop-target'));
+        };
+        dropTarget(line,item);
+      }
+    }
+    line.append(options);
     tree.append(line);
   }
   function list(parent,depth) {
-    for (const folder of folders.filter(group=>group.parent===parent)) {
+    for (const folder of folders.filter(group=>!group.deletedAt && group.parent===parent)) {
       row(folder,depth);
       if (!folder.collapsed) list(folder.id,depth+1);
     }
-    for (const tab of workspaceTabs.filter(doc=>(doc.parent??null)===parent)) row(tab,depth);
+    for (const tab of documentsIn(parent)) row(tab,depth);
   }
-  if (query) {
-    for (const tab of workspaceTabs) if(tab.name.toLowerCase().includes(query)) row(tab,0);
-  } else list(null,0);
+  if (fileView==='all' && !query) {
+    list(null,0);
+  } else {
+    let entries = workspaceTabs.filter(tab=>!inTrash(tab));
+    if (fileView==='stars') entries = entries.filter(tab=>tab.starred);
+    if (fileView==='recent') entries = entries.filter(tab=>tab.lastOpened).sort((a,b)=>b.lastOpened-a.lastOpened);
+    if (fileView==='trash') entries = [...folders,...workspaceTabs].filter(item=>item.deletedAt).sort((a,b)=>b.deletedAt-a.deletedAt);
+    for (const entry of entries) if (entry.name.toLowerCase().includes(query)) row(entry,0);
+  }
+  if (!tree.childElementCount) tree.textContent = query?'No matches':fileView==='trash'?'Trash is empty':fileView==='stars'?'No starred documents':'No documents';
+
 }
 
 $('make-folder').onclick = () => editFile({id:crypto.randomUUID(),name:'',parent:null});
@@ -707,7 +868,7 @@ function editFile(item) {
   destination.replaceChildren(new Option('Workspace root',''));
   for (const folder of folders) {
     const path = [...folderPath(folder),folder];
-    if (!path.includes(item)) destination.add(new Option(path.map(group=>group.name).join(' / '),folder.id));
+    if (!inTrash(folder) && !path.includes(item)) destination.add(new Option(path.map(group=>group.name).join(' / '),folder.id));
   }
   destination.value = item?.parent || '';
   const history = $('keep-history');
@@ -716,15 +877,7 @@ function editFile(item) {
   history.value = item ? item.history || 'inherit' : defaultHistory ? 'on' : 'off';
   $('remove-file').hidden = !item || creating;
   $('remove-file').onclick = () => {
-    if ([...folders,...workspaceTabs].some(child=>child.parent===item.id)) {
-      alert('Move the contents out before deleting this folder.');
-      return;
-    }
-    if (!confirm('Permanently delete '+item.name+'?')) return;
-    if (item.session) {
-      if (!item.closed) closeDocumentTab(item.id);
-      workspaceTabs = workspaceTabs.filter(tab=>tab!==item);
-    } else folders = folders.filter(group=>group!==item);
+    trashItem(item);
     finish();
   };
   function finish() {
@@ -753,7 +906,12 @@ function normalizeWorkspace(value){
   const ids=new Set();
   const tabs=value.tabs.map((tab,index)=>{
     if(!tab||typeof tab.id!=='string'||!/^[a-f0-9-]{36}$/i.test(tab.id)||ids.has(tab.id))throw Error('Invalid or duplicate tab identifier.');ids.add(tab.id);
-    return {closed:tab.closed===true,parent:tab.parent??null,history:tab.history??'inherit',id:tab.id,name:normalizedName(tab.name,'Untitled '+(index+1)),session:normalizeSession(tab.session),view:tab.view&&typeof tab.view==='object'?{sourceScroll:Number(tab.view.sourceScroll)||0,previewScroll:Number(tab.view.previewScroll)||0,expanded:['source','preview'].includes(tab.view.expanded)?tab.view.expanded:''}:{}};
+    return {
+      order:Number.isSafeInteger(tab.order)?tab.order:undefined,
+      starred:tab.starred===true,
+      lastOpened:Number(tab.lastOpened)||0,
+      deletedAt:Number(tab.deletedAt)||0,
+      closed:tab.closed===true,parent:tab.parent??null,history:tab.history??'inherit',id:tab.id,name:normalizedName(tab.name,'Untitled '+(index+1)),session:normalizeSession(tab.session),view:tab.view&&typeof tab.view==='object'?{sourceScroll:Number(tab.view.sourceScroll)||0,previewScroll:Number(tab.view.previewScroll)||0,expanded:['source','preview'].includes(tab.view.expanded)?tab.view.expanded:''}:{}};
   });
   if(!ids.has(value.activeId))throw Error('The active tab is missing from this backup.');
   const groups = value.folders ?? [];
@@ -769,6 +927,13 @@ function normalizeWorkspace(value){
     for (let id=item.parent; id!=null; id=parents.get(id)) {
       if (!parents.has(id) || seen.has(id)) throw Error('Invalid folder path.');
       seen.add(id);
+    }
+  }
+  const trashed = new Set(groups.filter(group=>group.deletedAt).map(group=>group.id));
+  for (const tab of tabs) {
+    if (tab.deletedAt) tab.closed=true;
+    for (let id=tab.parent; id!=null; id=parents.get(id)) {
+      if (trashed.has(id)) tab.closed=true;
     }
   }
   const open=tabs.filter(tab=>!tab.closed);
@@ -792,6 +957,7 @@ function renderTabs(){
   $('tab-count').textContent=openTabs().length+'/10';document.title=downloadName();
 }
 function restoreTab(tab,theme){
+  tab.lastOpened = Date.now();
   restoreSession({...tab.session,theme});
   const columns=$('columns');if(['source','preview'].includes(tab.view?.expanded))columns.dataset.expanded=tab.view.expanded;else delete columns.dataset.expanded;
   source.scrollTop=tab.view?.sourceScroll||0;preview.scrollTop=tab.view?.previewScroll||0;
@@ -864,6 +1030,7 @@ async function initializeSession(){
     if(saved){try{restoreSession(saved);}catch{}}
     const tab={id:crypto.randomUUID(),name:normalizedName(saved?.name,'Untitled 1'),session:sessionData(),view:{}};workspaceTabs=[tab];activeTabId=tab.id;
   }
+  activeTab().lastOpened=Date.now();
   sessionReady=true;source.disabled=false;render();historyStatus();renderTabs();save();
 }
 let saveSequence=0;
@@ -1726,7 +1893,7 @@ setHelperTab('notation');render();initializeSession();
   window.addEventListener('resize',hide);
   window.addEventListener('scroll',hide);
 })();
-</script><script data-build="6" data-digest="c9966037ed168097e6358b96c172ed57323b374e002eabf0bacc606f8dda9099">(() => {
+</script><script data-build="7" data-digest="306232fb62f88a0a2a14f42b2e1846cab5013f1446d5bf17a92a4dee88e22e24">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

@@ -150,3 +150,15 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #suggestions button{display:flex;align-items:center;justify-content:space-between;width:100%;
   padding:6px 10px;border:0;color:inherit;background:transparent;font:14px monospace}
 #suggestions [aria-selected=true],#suggestions button:hover{background:#7899cc44}
+#file-views{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#file-views button{background:transparent;color:inherit;border:1px solid #8885;border-radius:5px}
+#file-views button[aria-pressed=true]{background:#7899cc38;font-weight:600}
+#root-drop{padding:6px;font-size:13px;border-bottom:1px solid #8885}
+#tree .file-row{border-radius:4px}
+#tree [draggable=true] button:first-child{cursor:grab}
+#tree .dragging{opacity:.5}
+#files .drop-target{outline:2px solid #6389c4;outline-offset:-2px;background:#7899cc38}
+#tree button:disabled{opacity:1;cursor:default}
+#tree .drop-target[data-edge]{outline:none;background:transparent}
+#tree .drop-target[data-edge=before]{box-shadow:inset 0 2px #6389c4}
+#tree .drop-target[data-edge=after]{box-shadow:inset 0 -2px #6389c4}

@@ -102,7 +102,9 @@ Keyboard shortcuts:
 | Undo | Cmd-Z | Ctrl-Z |
 | Redo | Cmd-Shift-Z | Ctrl-Shift-Z or Ctrl-Y |
 
-Open **Files** to find saved documents. Existing tabs migrate to the workspace root. Closing a tab keeps the document. Use **…** beside any folder or document to rename it, move it, or change its history setting. Choose **Workspace root** to move it out of a folder. Moving a folder moves its contents.
+Open **Files** to find saved documents. Existing tabs migrate to the workspace root. Closing a tab keeps the document. Use **…** beside any folder or document to rename it, move it, or change its history setting. Choose **Workspace root** to move it out of a folder. Moving a folder moves its contents. In **All files**, drag a document above or below another document to reorder it, or drop a document or folder onto a folder or **Workspace root**. The open tab order stays independent.
+
+**Recent** shows the most recently opened documents first. Click the star beside a document to add it to **Starred**. Use **… → Move to Trash** to remove a document or folder from the tree. **Trash** retains these items in local storage and workspace backups until you restore or permanently delete them. Restoring a folder brings back its contents. Documents return to their original folder when available, otherwise to the root.
 
 **Files → History** sets the default for saving undo history across reloads. Documents inherit the nearest folder setting unless overridden. Turning persistence off removes saved undo history while keeping the current text and in-memory undo. The size indicator estimates the serialized workspace, excluding browser overhead and recovery copies.
 There is no application-imposed edit-count cap, but browser storage limits still apply.

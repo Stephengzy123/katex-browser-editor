@@ -132,9 +132,13 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <h1>KaTeX editor</h1>
 <aside id="files" hidden>
 <div class="file-row"><strong>Files</strong><button id="hide-files" aria-label="Collapse files">×</button></div>
+<div id="file-views" aria-label="File views">
+<button data-view="all">All files</button><button data-view="recent">Recent</button>
+<button data-view="stars">Starred</button><button data-view="trash">Trash</button>
+</div>
 <input id="find-file" type="search" placeholder="Search documents" aria-label="Search documents">
 <div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">History</button></div>
-<div id="tree"></div><small id="usage"></small>
+<div id="root-drop">Workspace root</div><div id="tree"></div><small id="usage"></small>
 </aside>
 <dialog id="file-dialog">
 <form id="file-form">
@@ -143,7 +147,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <label>Move to<select id="destination"></select></label>
 <label>Save undo history across sessions<select id="keep-history"><option value="inherit">Inherit</option><option value="on">On</option><option value="off">Off</option></select></label>
 <small>Off clears saved history for affected documents. Undo still works until reload.</small>
-<div class="actions"><button type="button" id="remove-file">Delete</button><button type="button" id="cancel-file">Cancel</button><button>Save</button></div>
+<div class="actions"><button type="button" id="remove-file">Move to Trash</button><button type="button" id="cancel-file">Cancel</button><button>Save</button></div>
 </form></dialog>
 <div class="tab-bar"><button id="show-files" aria-controls="files" aria-expanded="false" disabled>Files</button><div id="document-tabs" class="document-tabs" role="tablist" aria-label="Documents"></div><button id="new-tab" type="button" disabled>New tab</button><button id="open-settings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog" aria-expanded="false">&#9881;&#65038;</button><span id="tab-count" class="hint">1/10</span></div>
 <div class="toolbar">
@@ -174,7 +178,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <p>In Text + math mode, use <code>**bold**</code>, <code>*italic*</code> or <code>_italic_</code>, <code>~~strikethrough~~</code>, and backticks for inline code. Start a line with <code>#</code>, <code>##</code> or <code>###</code> for a heading, <code>- </code> for a bullet, or <code>1. </code> for a numbered list. Triple backticks make a code block.</p>
 <p>Math inside its delimiters keeps its LaTeX syntax. HTML, links and external Markdown images stay literal text; use Insert image for local images. PDF exports show the formatted result; source downloads preserve what you typed.</p>
 <h3>Tabs and editing</h3>
-<p>Open up to <strong>10 tabs</strong> at once. Closing a tab keeps the document in Files. Use … to move a document or folder and set history preferences. New documents start at the root, each with its own source, images, mode and undo/redo history. Use the pencil on a tab to rename it. That name is used for downloads and suggested as the PDF filename.</p>
+<p>Open up to <strong>10 tabs</strong> at once. Closing a tab keeps the document in Files. Drag documents and folders onto a folder or Workspace root, or use … to move them. Star documents for quick access. Trash keeps deleted items until you permanently delete them. New documents start at the root, each with its own source, images, mode and undo/redo history. Use the pencil on a tab to rename it. That name is used for downloads and suggested as the PDF filename.</p>
 <p><strong>Undo/redo:</strong> Cmd-Z / Cmd-Shift-Z on Mac; Ctrl-Z / Ctrl-Shift-Z or Ctrl-Y elsewhere. New edits replace the redo branch. History saves across reloads in this browser, subject to available browser storage. There is no edit-count cap.</p>
 <p>Expand either panel for more room. The preview scrolls internally. It follows the source box height as it grows or shrinks, with the default preview height as its minimum and a page-height limit. Long text-only LaTeX wraps; PDF export fits wide equations to the page.</p>
 <h3>Images</h3>

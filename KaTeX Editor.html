@@ -240,7 +240,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 #preview .katex:not(.katex-display .katex):has(.editor-align-mathbottom) { vertical-align: text-bottom; }
 #preview .katex:not(.katex-display .katex):has(.editor-align-mathmiddle) { vertical-align: middle; }
 </style></head><body>
-<h1>KaTeX editor</h1>
+<h1>KaTeX editor</h1><p id="editor-update" role="status" hidden><a style="color:inherit" href="https://stephengzy123.github.io/katex-browser-editor/download.html" target="_blank" rel="noopener">Download a newer version of KaTeX Editor</a></p>
 <div class="tab-bar"><div id="document-tabs" class="document-tabs" role="tablist" aria-label="Documents"></div><button id="new-tab" type="button" disabled>New tab</button><button id="open-settings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog" aria-expanded="false">&#9881;&#65038;</button><span id="tab-count" class="hint">1/10</span></div>
 <div class="toolbar">
 <button id="open" aria-haspopup="dialog">Insert notation</button>
@@ -1288,4 +1288,32 @@ const sourceHeightObserver=new ResizeObserver(syncPreviewSourceHeight);sourceHei
 window.addEventListener('afterprint',()=>requestAnimationFrame(syncPreviewSourceHeight));
 
 setHelperTab('notation');render();initializeSession();
+</script><script data-build="1">(() => {
+  const build = Number(document.currentScript.dataset.build);
+  const notice = document.getElementById('editor-update');
+  let checking = false;
+
+  async function checkForUpdate() {
+    if (checking || !notice.hidden || !navigator.onLine) return;
+    checking = true;
+    try {
+      const response = await fetch('https://stephengzy123.github.io/katex-browser-editor/version.json', {
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer'
+      });
+      if (!response.ok) return;
+      const { version } = await response.json();
+      if (Number.isSafeInteger(version) && version > build) notice.hidden = false;
+    } catch {
+      // Connectivity is optional for the standalone editor.
+    } finally {
+      checking = false;
+    }
+  }
+
+  window.addEventListener('online', checkForUpdate);
+  setInterval(checkForUpdate, 24 * 60 * 60 * 1000);
+  checkForUpdate();
+})();
 </script></body></html>

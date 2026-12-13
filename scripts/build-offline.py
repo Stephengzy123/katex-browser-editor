@@ -34,12 +34,14 @@ checker = (source / "offline-update.js").read_text(encoding="utf-8")
 standalone = standalone.replace(
     "</h1>",
     '</h1><p id="editor-update" role="status" hidden>'
-    '<a style="color:inherit" href="https://stephengzy123.github.io/katex-browser-editor/download.html" '
-    'target="_blank" rel="noopener">Download a newer version of KaTeX Editor</a></p>',
+    '<span id="update-message">A new editor version is available.</span> '
+    '<button id="update-now">Update now</button> '
+    '<button id="download-update">Download copy</button> '
+    '<button id="update-later">Later</button></p>',
     1,
 ).replace(
     "</body>",
-    f'<script data-build="BUILD_VERSION">{checker}</script></body>',
+    f'<script data-build="BUILD_VERSION" data-digest="BUILD_DIGEST">{checker}</script></body>',
     1,
 )
 
@@ -51,5 +53,5 @@ version = previous.get("version", 0)
 if previous.get("digest") != digest:
     version += 1
     manifest.write_text(json.dumps({"version": version, "digest": digest}) + "\n")
-standalone = standalone.replace('data-build="BUILD_VERSION"', f'data-build="{version}"')
+standalone = standalone.replace('data-build="BUILD_VERSION" data-digest="BUILD_DIGEST"', f'data-build="{version}" data-digest="{digest}"', 1)
 (root / "KaTeX Editor.html").write_text(standalone, encoding="utf-8")

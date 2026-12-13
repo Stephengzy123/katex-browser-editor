@@ -532,8 +532,15 @@ function save(){
   // IndexedDB is primary; synchronous mirrors recover a reload that interrupts its transaction.
   try{localStorage.setItem(workspaceKey,JSON.stringify(workspace));}catch{}
   try{localStorage.setItem(sessionKey,JSON.stringify(value));}catch{}
-  const failed=()=>{$('status').textContent='Could not save tabs locally. Export the workspace to keep a backup.';};
-  try{if(sessionDatabase)persistQueue=writeDatabase(workspace,value).catch(failed);else localStorage.setItem(workspaceKey,JSON.stringify(workspace));}catch{failed();}
+  const failed=()=>{
+    $('status').textContent='Could not save tabs locally. Export the workspace to keep a backup.';
+    return false;
+  };
+  try {
+    if(sessionDatabase) return persistQueue=writeDatabase(workspace,value).then(()=>true,failed);
+    localStorage.setItem(workspaceKey,JSON.stringify(workspace));
+    return true;
+  } catch {return failed();}
 }
 
 function downloadSession(value,filename=downloadName()+'.json'){

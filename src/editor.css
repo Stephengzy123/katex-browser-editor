@@ -219,3 +219,6 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
   }
   #columns[data-expanded="preview"] #error:empty{display:none}
 }
+
+#preview[data-font="serif"]{font-family:KaTeX_Main,"Times New Roman",serif}
+#preview .markdown-small{display:block;font-size:.8em}

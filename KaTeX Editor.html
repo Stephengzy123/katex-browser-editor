@@ -350,6 +350,9 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
   }
   #columns[data-expanded="preview"] #error:empty{display:none}
 }
+
+#preview[data-font="serif"]{font-family:KaTeX_Main,"Times New Roman",serif}
+#preview .markdown-small{display:block;font-size:.8em}
 </style></head><body>
 <h1>KaTeX editor</h1><p id="editor-update" role="status" hidden><span id="update-message">A new editor version is available.</span> <button id="update-now">Update now</button> <button id="download-update">Download copy</button> <button id="update-later">Later</button></p>
 <aside id="files" hidden>
@@ -397,7 +400,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 
 <div id="editor-info"><span id="position"></span><span id="save-state"></span></div>
 <div id="suggestions" hidden role="listbox" aria-label="LaTeX commands"></div>
-<dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section><h3>Appearance</h3><div class="actions"><span>Theme</span><button id="theme" type="button" aria-label="Switch to dark mode">Light</button></div><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math on this tab</label><label class="preview-setting"><input type="checkbox" id="scroll-sync"> Follow source scrolling by default</label><label class="preview-setting"><input type="checkbox" id="completion-enabled" checked> Suggest LaTeX commands</label></section><section><h3>Downloads</h3><div class="settings-actions"><button id="download">Download .tex</button><button id="download-pdf" type="button" title="Print the rendered preview using Save as PDF">Download PDF</button></div><p><a style="color:inherit" href="https://stephengzy123.github.io/katex-browser-editor/download.html" target="_blank" rel="noopener">Get the latest offline editor</a></p>
+<dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section><h3>Appearance</h3><div class="actions"><span>Theme</span><button id="theme" type="button" aria-label="Switch to dark mode">Light</button></div><label class="preview-setting">Document font <select id="document-font"><option value="sans">Sans serif</option><option value="serif">Serif (LaTeX)</option></select></label><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math on this tab</label><label class="preview-setting"><input type="checkbox" id="scroll-sync"> Follow source scrolling by default</label><label class="preview-setting"><input type="checkbox" id="completion-enabled" checked> Suggest LaTeX commands</label></section><section><h3>Downloads</h3><div class="settings-actions"><button id="download">Download .tex</button><button id="download-pdf" type="button" title="Print the rendered preview using Save as PDF">Download PDF</button></div><p><a style="color:inherit" href="https://stephengzy123.github.io/katex-browser-editor/download.html" target="_blank" rel="noopener">Get the latest offline editor</a></p>
 <p class="hint">Open the HTML file in your browser. Download again for updates. Use session backups to transfer your work.</p>
 </section><section><div id="session-menu"><h3>Session backups</h3><div class="session-options"><div class="actions"><button id="export-session" type="button">Export session</button><button id="export-tabs" type="button">Export workspace</button><button id="import-session" type="button">Import session</button><input id="session-file" type="file" accept=".json,application/json" hidden></div><small id="history-info"></small><p class="hint">History saves by default. Change it in Files. Export a session for a portable backup.</p></div></div></section><section class="features-section"><details id="features-help"><summary>Features &amp; help</summary><div id="help">
 <h3>Writing and formatting</h3>
@@ -410,7 +413,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <p>Use Symbols in Insert notation for horizontal, vertical and diagonal dots, including <code>\iddots</code> for ascending dots. KaTeX supports selected LaTeX commands without a package preamble.</p>
 <p>For a single inline formula, use Format → Inline alignment or wrap the formula with <code>\baseline{…}</code>, <code>\mathtop{…}</code>, <code>\mathbottom{…}</code>, or <code>\mathmiddle{…}</code>.</p>
 <h3>Basic Markdown</h3>
-<p>In Text + math mode, use <code>**bold**</code>, <code>*italic*</code> or <code>_italic_</code>, <code>~~strikethrough~~</code>, and backticks for inline code. Start a line with <code>#</code>, <code>##</code> or <code>###</code> for a heading, <code>- </code> for a bullet, or <code>1. </code> for a numbered list. Triple backticks make a code block.</p>
+<p>In Text + math mode, use <code>**bold**</code>, <code>*italic*</code> or <code>_italic_</code>, <code>~~strikethrough~~</code>, and backticks for inline code. Start a line with <code>#</code>, <code>##</code> or <code>###</code> for a heading, <code>-# </code> for small text, <code>- </code> for a bullet, or <code>1. </code> for a numbered list. Triple backticks make a code block.</p>
 <p>Math inside its delimiters keeps its LaTeX syntax. HTML, links and external Markdown images stay literal text; use Insert image for local images. PDF exports show the formatted result; source downloads preserve what you typed.</p>
 <h3>Tabs and editing</h3>
 <p>Open up to <strong>10 tabs</strong> at once. Closing a tab keeps the document in Files. Drag documents and folders onto a folder or Workspace root, or use … to move them. Right-click a document or folder for actions, or empty space in Files to create at the root. Star documents for quick access. Trash keeps deleted items until you permanently delete them. New documents start at the root, each with its own source, images, mode and undo/redo history. Use the pencil on a tab to rename it. That name is used for downloads and suggested as the PDF filename.</p>
@@ -616,7 +619,7 @@ function normalizeSession(value){
   return {...value,edits,images:validateImageAssets(value.images)};
 }
 function sessionData(){
-  return {format:sessionFormat,version:2,name:activeTab()?.name,source:source.value,mode:mode.value,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',images:imageAssets,base:historyBase,edits:historyEdits,index:historyIndex,selection:caret(),fullSizeMath:$('full-size-math').checked,updatedAt:Date.now()};
+  return {format:sessionFormat,version:2,name:activeTab()?.name,source:source.value,mode:mode.value,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',images:imageAssets,base:historyBase,edits:historyEdits,index:historyIndex,selection:caret(),documentFont:$('document-font').value,fullSizeMath:$('full-size-math').checked,updatedAt:Date.now()};
 }
 function restoreSession(value){
   const session=normalizeSession(value);
@@ -624,6 +627,7 @@ function restoreSession(value){
   historyBase={...session.base};historyEdits=session.edits;historyIndex=session.index;currentSource=session.source;source.value=currentSource;
   const selection=validCaret(session.selection,currentSource.length)?session.selection:historyIndex?historyEdits[historyIndex-1].after:historyBase;
   source.setSelectionRange(selection.start,selection.end,selection.direction);
+  $('document-font').value=session.documentFont==='serif'?'serif':'sans';
   mode.value=session.mode;setTheme(session.theme);$('full-size-math').checked=session.fullSizeMath!==false;
   historyGroup=historyEdits.reduce((max,edit)=>Math.max(max,edit.group),0);lastEdit=null;pendingEdit=null;
 }
@@ -1290,7 +1294,7 @@ function renderTabs(){
   $('columns').hidden=empty;
   $('editor-info').hidden=empty;
   $('history-info').hidden=empty;
-  for(const id of ['download','download-pdf','export-session','full-size-math']) $(id).disabled=empty;
+  for(const id of ['download','download-pdf','export-session','full-size-math','document-font']) $(id).disabled=empty;
   const list=$('document-tabs');list.replaceChildren();
   renderFiles();
   for(const tab of openTabs()){
@@ -1594,6 +1598,16 @@ function appendMarkdown(text,parent,sourceOffset){
       flushPlain();const firstLine=index,contents=[];while(index+1<lines.length&&!/^ {0,3}```[ \t]*$/.test(lines[index+1]))contents.push(lines[++index]);if(index+1<lines.length)index++;
       const pre=document.createElement('pre'),code=document.createElement('code');code.textContent=restore(contents.join('\n'));pre.append(code);parent.append(pre);mapPreviewBlock(pre,locations[firstLine].start,locations[index].end);continue;
     }
+    const small = /^ {0,3}-#[ \t]+(.+)$/.exec(line);
+    if (small) {
+      flushPlain();
+      const node = document.createElement('small');
+      node.className = 'markdown-small';
+      appendInline(small[1],node);
+      parent.append(node);
+      mapPreviewBlock(node,locations[index].start,locations[index].end);
+      continue;
+    }
     if(heading){flushPlain();const node=document.createElement('h'+heading[1].length);node.className='markdown-heading';appendInline(heading[2],node);parent.append(node);mapPreviewBlock(node,locations[index].start,locations[index].end);continue;}
     const item=/^ {0,3}(?:([-+*])|([0-9]{1,9})[.)])[ \t]+(.+)$/.exec(line);
     if(item){
@@ -1742,6 +1756,7 @@ function unwrapEquation(value){
 function render(){
   const previewScroll=preview.scrollTop;
   $('error').textContent=''; preview.replaceChildren();previewSourceBlocks.length=0;
+  preview.dataset.font=$('document-font').value;
   preview.dataset.fullSize=String($('full-size-math').checked);
   if(source.value.trim()){
     try{
@@ -1979,6 +1994,10 @@ $('download-pdf').addEventListener('click',async()=>{
     window.print();
   }catch{$('status').textContent='Could not open printing. Use your browser’s Print command and choose Save as PDF.';}
   finally{preparingPdf=false;$('download-pdf').disabled=false;}
+});
+$('document-font').addEventListener('change',()=>{
+  preview.dataset.font=$('document-font').value;
+  save();
 });
 $('full-size-math').addEventListener('change',()=>{render();save();});
 const scrollSync = $('scroll-sync');
@@ -2304,7 +2323,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="19" data-digest="47523b294e90d5b88834ccb3cf7a8c74cf249a3370895ec68cd8bf230056275d">(() => {
+</script><script data-build="20" data-digest="89bbef2331ce27183cc0240f199eb14a90a55e6b6deb5744a96a406b90efc2c6">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

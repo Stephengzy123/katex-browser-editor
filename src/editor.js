@@ -188,7 +188,7 @@ function normalizeSession(value){
   return {...value,edits,images:validateImageAssets(value.images)};
 }
 function sessionData(){
-  return {format:sessionFormat,version:2,name:activeTab()?.name,source:source.value,mode:mode.value,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',images:imageAssets,base:historyBase,edits:historyEdits,index:historyIndex,selection:caret(),fullSizeMath:$('full-size-math').checked,updatedAt:Date.now()};
+  return {format:sessionFormat,version:2,name:activeTab()?.name,source:source.value,mode:mode.value,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',images:imageAssets,base:historyBase,edits:historyEdits,index:historyIndex,selection:caret(),documentFont:$('document-font').value,fullSizeMath:$('full-size-math').checked,updatedAt:Date.now()};
 }
 function restoreSession(value){
   const session=normalizeSession(value);
@@ -196,6 +196,7 @@ function restoreSession(value){
   historyBase={...session.base};historyEdits=session.edits;historyIndex=session.index;currentSource=session.source;source.value=currentSource;
   const selection=validCaret(session.selection,currentSource.length)?session.selection:historyIndex?historyEdits[historyIndex-1].after:historyBase;
   source.setSelectionRange(selection.start,selection.end,selection.direction);
+  $('document-font').value=session.documentFont==='serif'?'serif':'sans';
   mode.value=session.mode;setTheme(session.theme);$('full-size-math').checked=session.fullSizeMath!==false;
   historyGroup=historyEdits.reduce((max,edit)=>Math.max(max,edit.group),0);lastEdit=null;pendingEdit=null;
 }
@@ -862,7 +863,7 @@ function renderTabs(){
   $('columns').hidden=empty;
   $('editor-info').hidden=empty;
   $('history-info').hidden=empty;
-  for(const id of ['download','download-pdf','export-session','full-size-math']) $(id).disabled=empty;
+  for(const id of ['download','download-pdf','export-session','full-size-math','document-font']) $(id).disabled=empty;
   const list=$('document-tabs');list.replaceChildren();
   renderFiles();
   for(const tab of openTabs()){
@@ -1166,6 +1167,16 @@ function appendMarkdown(text,parent,sourceOffset){
       flushPlain();const firstLine=index,contents=[];while(index+1<lines.length&&!/^ {0,3}```[ \t]*$/.test(lines[index+1]))contents.push(lines[++index]);if(index+1<lines.length)index++;
       const pre=document.createElement('pre'),code=document.createElement('code');code.textContent=restore(contents.join('\n'));pre.append(code);parent.append(pre);mapPreviewBlock(pre,locations[firstLine].start,locations[index].end);continue;
     }
+    const small = /^ {0,3}-#[ \t]+(.+)$/.exec(line);
+    if (small) {
+      flushPlain();
+      const node = document.createElement('small');
+      node.className = 'markdown-small';
+      appendInline(small[1],node);
+      parent.append(node);
+      mapPreviewBlock(node,locations[index].start,locations[index].end);
+      continue;
+    }
     if(heading){flushPlain();const node=document.createElement('h'+heading[1].length);node.className='markdown-heading';appendInline(heading[2],node);parent.append(node);mapPreviewBlock(node,locations[index].start,locations[index].end);continue;}
     const item=/^ {0,3}(?:([-+*])|([0-9]{1,9})[.)])[ \t]+(.+)$/.exec(line);
     if(item){
@@ -1314,6 +1325,7 @@ function unwrapEquation(value){
 function render(){
   const previewScroll=preview.scrollTop;
   $('error').textContent=''; preview.replaceChildren();previewSourceBlocks.length=0;
+  preview.dataset.font=$('document-font').value;
   preview.dataset.fullSize=String($('full-size-math').checked);
   if(source.value.trim()){
     try{
@@ -1551,6 +1563,10 @@ $('download-pdf').addEventListener('click',async()=>{
     window.print();
   }catch{$('status').textContent='Could not open printing. Use your browser’s Print command and choose Save as PDF.';}
   finally{preparingPdf=false;$('download-pdf').disabled=false;}
+});
+$('document-font').addEventListener('change',()=>{
+  preview.dataset.font=$('document-font').value;
+  save();
 });
 $('full-size-math').addEventListener('change',()=>{render();save();});
 const scrollSync = $('scroll-sync');

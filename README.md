@@ -46,6 +46,8 @@ Use **Insert notation** to build formulas from editable fields. Use **Format** t
 
 ## Basic Markdown
 
+Start a line with `-# ` for small text, such as `-# Source: **Question 3**`.
+
 Text + math mode supports:
 
 - `**bold**`
@@ -83,6 +85,7 @@ The tab name is used for source and session downloads and suggested as the PDF f
 Open the **settings gear** beside New tab to manage:
 
 - Light or dark appearance
+- Document font for preview and PDF (Sans serif or the bundled KaTeX serif font)
 - Full-size math for the current tab
 - Downloads
 - Session import/export

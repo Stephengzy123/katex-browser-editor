@@ -534,7 +534,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 </details>
 <details><summary>Writing and formatting</summary>
 <p>Drag the divider or use its arrow keys to resize. Double-click to reset. Preview zoom applies only on screen.</p>
-<p>Type a backslash and a letter in math for suggestions. Use ↑ and ↓ to choose, Tab or Enter to insert, and Escape to dismiss.</p>
+<p>Type a backslash and a letter in math for suggestions. Use ↑ and ↓ to choose, Tab or Enter to insert, and Escape to dismiss. Type <code>\sq</code> to choose a square root or nth root. Tab moves through the fields and exits the formula. Shift+Tab goes back.</p>
 <p><strong>Equation:</strong> type LaTeX directly, for example <code>\frac{a}{b}</code>, without dollar signs.</p>
 <p><strong>Text + math:</strong> mix plain text with <code>$inline math$</code> or <code>$$display math$$</code>. Also supports <code>\(…\)</code> and <code>\[…\]</code>.</p>
 <p><strong>Insert notation</strong> builds formulas from editable fields. <strong>Format</strong> formats selected text or inserts a block at the cursor. Alignment, centered equations, matrices and cases are available.</p>
@@ -2420,16 +2420,62 @@ setHelperTab('notation');render();initializeSession();
     menu.hidden = true;
     source.removeAttribute('aria-activedescendant');
   }
-  function accept(index) {
-    const name = matches[index];
-    const suffix = examples[name]?.startsWith('{') ? examples[name].replace(/\{[^}]*\}/g,'{}') : '';
-    hide();
-    replaceSource('\\'+name+suffix,start,source.selectionEnd);
-    if (suffix) {
-      const cursor = start+name.length+2;
-      source.setSelectionRange(cursor,cursor);
+  let snippet;
+  function moveField(direction) {
+    const {fields,active,end} = snippet;
+    const field = fields[active];
+    if (source.selectionStart<field.start || source.selectionEnd>field.end) {
+      snippet = null;
+      return false;
+    }
+    const next = fields[active+direction];
+    if (next) {
+      snippet.active += direction;
+      source.setSelectionRange(next.start,next.end);
+    } else {
+      snippet = null;
+      if (direction<0) return false;
+      source.setSelectionRange(end,end);
     }
     position();
+    return true;
+  }
+  function accept(index) {
+    const {name,suffix} = matches[index];
+    hide();
+    const command = '\\'+name;
+    const text = command+suffix;
+    replaceSource(text,start,source.selectionEnd);
+    const fields = [];
+    for (let i=0;i<suffix.length;i++) {
+      if (suffix[i]!=='{' && suffix[i]!=='[') continue;
+      const at = start+command.length+i+1;
+      fields.push({start:at,end:at});
+    }
+    snippet = null;
+    if (fields.length) {
+      snippet = {fields,active:0,end:start+text.length,value:source.value};
+      source.setSelectionRange(fields[0].start,fields[0].end);
+    }
+    position();
+  }
+  function trackField() {
+    if (!snippet) return;
+    const {fields,active,value} = snippet;
+    const field = fields[active];
+    const delta = source.value.length-value.length;
+    if (field.end+delta<field.start || !source.value.startsWith(value.slice(0,field.start)) ||
+        !source.value.endsWith(value.slice(field.end))) {
+      snippet = null;
+      return;
+    }
+    field.end += delta;
+    for (const later of fields.slice(active+1)) {
+      later.start += delta;
+      later.end += delta;
+    }
+    snippet.end += delta;
+    snippet.value = source.value;
   }
   function highlight(index) {
     selected = (index+matches.length)%matches.length;
@@ -2441,23 +2487,34 @@ setHelperTab('notation');render();initializeSession();
   source.setAttribute('aria-autocomplete','list');
   source.addEventListener('input',event => {
     hide();
+    trackField();
     if (!enabled.checked || event.isComposing || event.inputType!=='insertText' || !event.data) return;
     const offset = source.selectionEnd;
     const match = /(?:^|[^\\])\\([a-zA-Z]+)$/.exec(source.value.slice(Math.max(0,offset-32),offset));
     if (!match || /[A-Za-z]/.test(source.value[offset]||'')) return;
     start = offset-match[1].length-1;
     if (mode.value==='document' && !inMathAt(source.value,start)) return;
-    matches = commands.filter(name=>name.startsWith(match[1]) && name!==match[1]).slice(0,6);
-    if (!matches.length || commands.includes(match[1])) return;
+    const prefix = match[1];
+    if (commands.includes(prefix) && prefix!=='sqrt') return;
+    matches = commands.filter(name=>name.startsWith(prefix)).flatMap(name=>{
+      if (name==='sqrt') return [
+        {name,suffix:'{}',sample:'{x}',label:'Square root'},
+        {name,suffix:'[]{}',sample:'[n]{x}',label:'Nth root'}
+      ];
+      const sample = examples[name] || '';
+      const suffix = sample.startsWith('{') ? sample.replace(/\{[^}]*\}/g,'{}') : '';
+      return [{name,suffix,sample}];
+    }).slice(0,6);
+    if (!matches.length) return;
     menu.replaceChildren();
-    matches.forEach((name,index)=>{
+    matches.forEach(({name,label,sample:example},index)=>{
       const button = document.createElement('button');
       button.id = 'command-'+index;
       button.role = 'option';
       button.tabIndex = -1;
-      button.textContent = '\\'+name;
+      button.textContent = label || '\\'+name;
       const sample = document.createElement('span');
-      katex.render('\\'+name+(examples[name]||''),sample,{...options,throwOnError:false});
+      katex.render('\\'+name+example,sample,{...options,throwOnError:false});
       button.append(sample);
       button.onmousedown = e=>e.preventDefault();
       button.onclick = ()=>accept(index);
@@ -2472,7 +2529,13 @@ setHelperTab('notation');render();initializeSession();
     highlight(0);
   });
   source.addEventListener('keydown',event=>{
-    if (menu.hidden || event.isComposing) return;
+    if (event.isComposing) return;
+    if (event.key==='Escape' || event.metaKey || event.ctrlKey || event.altKey) snippet = null;
+    if (menu.hidden && snippet && event.key==='Tab') {
+      if (moveField(event.shiftKey?-1:1)) event.preventDefault();
+      return;
+    }
+    if (menu.hidden) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return hide();
     if (!['ArrowUp','ArrowDown','Tab','Enter','Escape'].includes(event.key)) return hide();
     event.preventDefault();
@@ -2480,7 +2543,7 @@ setHelperTab('notation');render();initializeSession();
     else if (event.key==='Enter' || event.key==='Tab') accept(selected);
     else highlight(selected+(event.key==='ArrowUp'?-1:1));
   });
-  source.addEventListener('blur',hide);
+  source.addEventListener('blur',()=>{snippet=null;hide();});
   source.addEventListener('pointerdown',hide);
   window.addEventListener('resize',hide);
   window.addEventListener('scroll',hide);
@@ -2526,7 +2589,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="25" data-digest="b5cdf4a4696d820a06fda48ffd084eb6494453a546bb4e274eb8c9112553137f">(() => {
+</script><script data-build="26" data-digest="0c49857c762e0abf5ca510c7b3cfa4b532051c9fc7ff0eb34d1ddb25887851a2">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

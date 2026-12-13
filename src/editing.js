@@ -116,16 +116,62 @@
     menu.hidden = true;
     source.removeAttribute('aria-activedescendant');
   }
-  function accept(index) {
-    const name = matches[index];
-    const suffix = examples[name]?.startsWith('{') ? examples[name].replace(/\{[^}]*\}/g,'{}') : '';
-    hide();
-    replaceSource('\\'+name+suffix,start,source.selectionEnd);
-    if (suffix) {
-      const cursor = start+name.length+2;
-      source.setSelectionRange(cursor,cursor);
+  let snippet;
+  function moveField(direction) {
+    const {fields,active,end} = snippet;
+    const field = fields[active];
+    if (source.selectionStart<field.start || source.selectionEnd>field.end) {
+      snippet = null;
+      return false;
+    }
+    const next = fields[active+direction];
+    if (next) {
+      snippet.active += direction;
+      source.setSelectionRange(next.start,next.end);
+    } else {
+      snippet = null;
+      if (direction<0) return false;
+      source.setSelectionRange(end,end);
     }
     position();
+    return true;
+  }
+  function accept(index) {
+    const {name,suffix} = matches[index];
+    hide();
+    const command = '\\'+name;
+    const text = command+suffix;
+    replaceSource(text,start,source.selectionEnd);
+    const fields = [];
+    for (let i=0;i<suffix.length;i++) {
+      if (suffix[i]!=='{' && suffix[i]!=='[') continue;
+      const at = start+command.length+i+1;
+      fields.push({start:at,end:at});
+    }
+    snippet = null;
+    if (fields.length) {
+      snippet = {fields,active:0,end:start+text.length,value:source.value};
+      source.setSelectionRange(fields[0].start,fields[0].end);
+    }
+    position();
+  }
+  function trackField() {
+    if (!snippet) return;
+    const {fields,active,value} = snippet;
+    const field = fields[active];
+    const delta = source.value.length-value.length;
+    if (field.end+delta<field.start || !source.value.startsWith(value.slice(0,field.start)) ||
+        !source.value.endsWith(value.slice(field.end))) {
+      snippet = null;
+      return;
+    }
+    field.end += delta;
+    for (const later of fields.slice(active+1)) {
+      later.start += delta;
+      later.end += delta;
+    }
+    snippet.end += delta;
+    snippet.value = source.value;
   }
   function highlight(index) {
     selected = (index+matches.length)%matches.length;
@@ -137,23 +183,34 @@
   source.setAttribute('aria-autocomplete','list');
   source.addEventListener('input',event => {
     hide();
+    trackField();
     if (!enabled.checked || event.isComposing || event.inputType!=='insertText' || !event.data) return;
     const offset = source.selectionEnd;
     const match = /(?:^|[^\\])\\([a-zA-Z]+)$/.exec(source.value.slice(Math.max(0,offset-32),offset));
     if (!match || /[A-Za-z]/.test(source.value[offset]||'')) return;
     start = offset-match[1].length-1;
     if (mode.value==='document' && !inMathAt(source.value,start)) return;
-    matches = commands.filter(name=>name.startsWith(match[1]) && name!==match[1]).slice(0,6);
-    if (!matches.length || commands.includes(match[1])) return;
+    const prefix = match[1];
+    if (commands.includes(prefix) && prefix!=='sqrt') return;
+    matches = commands.filter(name=>name.startsWith(prefix)).flatMap(name=>{
+      if (name==='sqrt') return [
+        {name,suffix:'{}',sample:'{x}',label:'Square root'},
+        {name,suffix:'[]{}',sample:'[n]{x}',label:'Nth root'}
+      ];
+      const sample = examples[name] || '';
+      const suffix = sample.startsWith('{') ? sample.replace(/\{[^}]*\}/g,'{}') : '';
+      return [{name,suffix,sample}];
+    }).slice(0,6);
+    if (!matches.length) return;
     menu.replaceChildren();
-    matches.forEach((name,index)=>{
+    matches.forEach(({name,label,sample:example},index)=>{
       const button = document.createElement('button');
       button.id = 'command-'+index;
       button.role = 'option';
       button.tabIndex = -1;
-      button.textContent = '\\'+name;
+      button.textContent = label || '\\'+name;
       const sample = document.createElement('span');
-      katex.render('\\'+name+(examples[name]||''),sample,{...options,throwOnError:false});
+      katex.render('\\'+name+example,sample,{...options,throwOnError:false});
       button.append(sample);
       button.onmousedown = e=>e.preventDefault();
       button.onclick = ()=>accept(index);
@@ -168,7 +225,13 @@
     highlight(0);
   });
   source.addEventListener('keydown',event=>{
-    if (menu.hidden || event.isComposing) return;
+    if (event.isComposing) return;
+    if (event.key==='Escape' || event.metaKey || event.ctrlKey || event.altKey) snippet = null;
+    if (menu.hidden && snippet && event.key==='Tab') {
+      if (moveField(event.shiftKey?-1:1)) event.preventDefault();
+      return;
+    }
+    if (menu.hidden) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return hide();
     if (!['ArrowUp','ArrowDown','Tab','Enter','Escape'].includes(event.key)) return hide();
     event.preventDefault();
@@ -176,7 +239,7 @@
     else if (event.key==='Enter' || event.key==='Tab') accept(selected);
     else highlight(selected+(event.key==='ArrowUp'?-1:1));
   });
-  source.addEventListener('blur',hide);
+  source.addEventListener('blur',()=>{snippet=null;hide();});
   source.addEventListener('pointerdown',hide);
   window.addEventListener('resize',hide);
   window.addEventListener('scroll',hide);

@@ -2256,7 +2256,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="13" data-digest="7b63b1907721ed6d5b6a3835ade9cc5600a8537534b530401287e68649fe95c4">(() => {
+</script><script data-build="14" data-digest="93bdb0df418171692b762666f4fbd12457a4168a4290df11f0a5ba01c671b977">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';
@@ -2322,9 +2322,8 @@ setHelperTab('notation');render();initializeSession();
     try {
       let handle;
       if (replace) {
-        [handle] = await window.showOpenFilePicker({
-          types:[{description:'KaTeX editor',accept:{'text/html':['.html','.htm']}}]
-        });
+        // The macOS type filter can grey out the original HTML file.
+        [handle] = await window.showOpenFilePicker();
         if (handle.name !== decodeURIComponent(location.pathname.split('/').pop())) {
           message.textContent = 'Select the editor file you have open.';
           return;

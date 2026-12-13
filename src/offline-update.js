@@ -64,9 +64,8 @@
     try {
       let handle;
       if (replace) {
-        [handle] = await window.showOpenFilePicker({
-          types:[{description:'KaTeX editor',accept:{'text/html':['.html','.htm']}}]
-        });
+        // The macOS type filter can grey out the original HTML file.
+        [handle] = await window.showOpenFilePicker();
         if (handle.name !== decodeURIComponent(location.pathname.split('/').pop())) {
           message.textContent = 'Select the editor file you have open.';
           return;

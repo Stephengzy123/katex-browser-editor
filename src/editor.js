@@ -1704,9 +1704,13 @@ for(const button of document.querySelectorAll('[data-expand]'))button.addEventLi
   if(columns.dataset.expanded===panel)delete columns.dataset.expanded;else columns.dataset.expanded=panel;
   for(const control of document.querySelectorAll('[data-expand]')){control.textContent=columns.dataset.expanded===control.dataset.expand?'Restore':'Expand';control.setAttribute('aria-expanded',String(columns.dataset.expanded===control.dataset.expand));}
 });
-$('open-settings').addEventListener('click',()=>{$('settings-dialog').showModal();$('open-settings').setAttribute('aria-expanded','true');});
+$('open-settings').addEventListener('click',()=>{
+  $('settings-name').textContent=activeTab()?.name || 'No open document';
+  $('settings-dialog').showModal();
+  $('settings-dialog').scrollTop=0;
+  $('open-settings').setAttribute('aria-expanded','true');});
 $('close-settings').addEventListener('click',()=>$('settings-dialog').close());
-$('settings-dialog').addEventListener('close',()=>{$('features-help').open=false;$('open-settings').setAttribute('aria-expanded','false');$('open-settings').focus({preventScroll:true});});
+$('settings-dialog').addEventListener('close',()=>{for (const topic of $('settings-dialog').querySelectorAll('details')) topic.open=false;$('open-settings').setAttribute('aria-expanded','false');$('open-settings').focus({preventScroll:true});});
 let settingsPointerOutside=false;
 function outsideSettings(event){const box=$('settings-dialog').getBoundingClientRect();return event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom;}
 $('settings-dialog').addEventListener('pointerdown',event=>{settingsPointerOutside=event.target===$('settings-dialog')&&outsideSettings(event);});

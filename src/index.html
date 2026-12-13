@@ -177,11 +177,34 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 
 <div id="editor-info"><span id="position"></span><span id="save-state"></span></div>
 <div id="suggestions" hidden role="listbox" aria-label="LaTeX commands"></div>
-<dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section><h3>Appearance</h3><div class="actions"><span>Theme</span><button id="theme" type="button" aria-label="Switch to dark mode">Light</button></div><button id="current-document" type="button">Document settings…</button><label class="preview-setting"><input type="checkbox" id="scroll-sync"> Follow source scrolling by default</label><label class="preview-setting"><input type="checkbox" id="completion-enabled" checked> Suggest LaTeX commands</label></section><section><h3>Downloads</h3><div class="settings-actions"><button id="download">Download .tex</button><button id="download-pdf" type="button" title="Print the rendered preview using Save as PDF">Download PDF</button></div><p><a style="color:inherit" href="../KaTeX%20Editor.html" download="KaTeX Editor.html">Download offline editor</a></p>
-<p class="hint">Open the HTML file in your browser. Download again for updates. Use session backups to transfer your work.</p>
-</section><section><div id="session-menu"><h3>Session backups</h3><div class="session-options"><div class="actions"><button id="export-session" type="button">Export session</button><button id="export-tabs" type="button">Export workspace</button><button id="import-session" type="button">Import session</button><input id="session-file" type="file" accept=".json,application/json" hidden></div><small id="history-info"></small><p class="hint">History saves by default. Change it in Files. Export a session for a portable backup.</p></div></div></section><section class="features-section"><details id="features-help"><summary>Features &amp; help</summary><div id="help">
-<h3>Writing and formatting</h3>
-<p>Click preview text to jump to its source line. Drag the divider or use its arrow keys to resize. Double-click to reset. Preview zoom applies only on screen.</p>
+<dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section>
+<h3>Editor</h3>
+<div class="preference"><span>Theme</span><button id="theme" type="button">Light</button></div>
+<label class="preference">Suggest LaTeX commands<input type="checkbox" id="completion-enabled" checked></label>
+<label class="preference">Follow source scrolling by default<input type="checkbox" id="scroll-sync"></label>
+</section>
+<section>
+<h3>Current document</h3>
+<div class="preference"><span id="settings-name"></span><button id="current-document" type="button">Document settings…</button></div>
+<div class="settings-actions"><button id="download">Download .tex</button><button id="download-pdf" type="button">Download PDF</button></div>
+<small id="history-info"></small>
+</section>
+<section>
+<h3>Backups</h3>
+<div class="settings-actions">
+<button id="export-session" type="button">Export session</button>
+<button id="export-tabs" type="button">Export workspace</button>
+<button id="import-session" type="button">Import backup…</button>
+<input id="session-file" type="file" accept=".json,application/json" hidden>
+</div>
+</section>
+<section class="features-section"><details id="features-help"><summary>Features &amp; help</summary><div id="help">
+<details><summary>Document settings and defaults</summary>
+<p>Choose <strong>Document settings</strong> to change the active document’s name, folder, font, full-size math, scroll sync or history. Serif uses the bundled KaTeX font. Font and math size apply to the preview and PDF.</p>
+<p>In <strong>Files → Defaults</strong>, set scroll sync and saved undo history for the workspace. Inherit uses the nearest folder setting, then the workspace default. Use the ⋯ menu on a folder or document to override either setting. Choose <strong>View all settings</strong> to see them together.</p>
+</details>
+<details><summary>Writing and formatting</summary>
+<p>Drag the divider or use its arrow keys to resize. Double-click to reset. Preview zoom applies only on screen.</p>
 <p>Type a backslash and a letter in math for suggestions. Use ↑ and ↓ to choose, Tab or Enter to insert, and Escape to dismiss.</p>
 <p><strong>Equation:</strong> type LaTeX directly, for example <code>\frac{a}{b}</code>, without dollar signs.</p>
 <p><strong>Text + math:</strong> mix plain text with <code>$inline math$</code> or <code>$$display math$$</code>. Also supports <code>\(…\)</code> and <code>\[…\]</code>.</p>
@@ -189,21 +212,35 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <p>Use <code>\begin{align} a &amp;= b \\ c &amp;= d \end{align}</code> for numbered alignment, or <code>align*</code> without numbers. The <code>&amp;</code> marks alignment and <code>\\</code> separates rows. Separate-line insertion uses <code>$$…$$</code> in Text + math mode and <code>\\</code> in Equation mode.</p>
 <p>Use Symbols in Insert notation for horizontal, vertical and diagonal dots, including <code>\iddots</code> for ascending dots. KaTeX supports selected LaTeX commands without a package preamble.</p>
 <p>For a single inline formula, use Format → Inline alignment or wrap the formula with <code>\baseline{…}</code>, <code>\mathtop{…}</code>, <code>\mathbottom{…}</code>, or <code>\mathmiddle{…}</code>.</p>
-<h3>Basic Markdown</h3>
+</details>
+<details><summary>Basic Markdown</summary>
 <p>In Text + math mode, use <code>**bold**</code>, <code>*italic*</code> or <code>_italic_</code>, <code>~~strikethrough~~</code>, and backticks for inline code. Start a line with <code>#</code>, <code>##</code> or <code>###</code> for a heading, <code>-# </code> for small text, <code>- </code> for a bullet, or <code>1. </code> for a numbered list. Triple backticks make a code block.</p>
 <p>Math inside its delimiters keeps its LaTeX syntax. HTML, links and external Markdown images stay literal text; use Insert image for local images. PDF exports show the formatted result; source downloads preserve what you typed.</p>
-<h3>Tabs and editing</h3>
-<p>Open up to <strong>10 tabs</strong> at once. Closing a tab keeps the document in Files. Drag documents and folders onto a folder or Workspace root, or use … to move them. Right-click a document or folder for actions, or empty space in Files to create at the root. Star documents for quick access. Trash keeps deleted items until you permanently delete them. New documents start at the root, each with its own source, images, mode and undo/redo history. Use the pencil on a tab to rename it. That name is used for downloads and suggested as the PDF filename.</p>
-<p><strong>Undo/redo:</strong> Cmd-Z / Cmd-Shift-Z on Mac; Ctrl-Z / Ctrl-Shift-Z or Ctrl-Y elsewhere. New edits replace the redo branch. History saves across reloads in this browser, subject to available browser storage. There is no edit-count cap.</p>
-<p>Expand either panel for more room. The preview scrolls internally. It follows the source box height as it grows or shrinks, with the default preview height as its minimum and a page-height limit. Long text-only LaTeX wraps; PDF export fits wide equations to the page.</p>
-<h3>Images</h3>
-<p><strong>Insert image</strong> switches Equation tabs to Text + math after confirmation. In Text + math mode, insert images, with the cursor outside a formula. Choose a width before inserting (50% by default), then resize or remove it in the preview. Those changes can be undone.</p>
+</details>
+<details><summary>Files, folders and Trash</summary>
+<p>Keep up to 10 tabs open. Closing the last tab leaves a blank workspace. Reopen documents from Files, search by name, or use Recent and Starred.</p>
+<p>Right-click empty space in Files to create at the root. Right-click a folder to create inside it. Drag items onto a folder or Workspace root to move them, or use ⋯ → Move to. Drag a document above or below another to reorder it.</p>
+<p>Duplicate copies the current contents with fresh undo history. Duplicating a folder does this for every document inside it. The copy time appears under Current document.</p>
+<p>Trash retains deleted items and uses storage. Use <strong>Select</strong> to restore or permanently delete several items. Select all applies to the current search results. Click the workspace size to see the largest documents and how much space Trash uses.</p>
+</details>
+<details><summary>Editing and navigation</summary>
+<p>Undo with Cmd+Z or Ctrl+Z. Redo with Cmd+Shift+Z or Ctrl+Shift+Z. Turning saved history off keeps undo available until reload. The current document still autosaves.</p>
+<p>Expand either pane to fit the window. Restore returns to the split view. Scroll sync follows the source while you type or scroll in split view. Click preview text to jump to its source line.</p>
+</details>
+<details><summary>Images</summary>
+<p><strong>Insert image</strong> switches Equation tabs to Text + math after confirmation. In Text + math mode, insert images, with the cursor outside a formula. Choose a width before inserting (50% by default), then resize or remove it in split view. Those changes can be undone.</p>
 <p>Local <strong>PNG/JPEG only</strong>: at most 10 MB, 25 megapixels and 16,000 pixels per side before processing. Images are re-encoded, with metadata removed, and reduced to at most 2,400 pixels per side. Stored images are limited to 5 MB each, 25 MB total and 32 images per tab, including images retained for undo. No SVG, GIF or remote image links.</p>
-<h3>Downloads and backups</h3>
+</details>
+<details><summary>Downloads and backups</summary>
 <p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the browser print dialog; choose Save as PDF. Only the rendered document is printed, including images, on a white page.</p>
-<p><strong>Export session:</strong> the current tab, including images and history. <strong>Export workspace:</strong> all documents, folders and saved history. <strong>Import session:</strong> opens a single-session file in a new tab when space is available; a workspace backup replaces the workspace.</p>
-<p>Drafts, images and history save automatically in this browser. Keep exported JSON backups if you want a portable copy. The editor works offline and sends no documents or images to a server.</p>
-</div></details></section></dialog><dialog id="rename-dialog" aria-labelledby="rename-title"><form id="rename-form"><div class="dialog-head"><h2 id="rename-title">Rename tab</h2><button id="cancel-rename" type="button">Cancel</button></div><label for="document-name">Name</label><input id="document-name" type="text" maxlength="80" autocomplete="off" required><div class="actions" style="margin-top:12px"><button type="submit">Save name</button></div></form></dialog><dialog id="image-dialog" aria-labelledby="image-dialog-title"><div class="dialog-head"><h2 id="image-dialog-title">Insert image</h2><button id="cancel-image" type="button">Cancel</button></div><label for="new-image-width">Width (% of preview/page): <output id="new-image-width-value">50%</output></label><input id="new-image-width" type="range" min="20" max="100" step="5" value="50" style="width:100%"><div class="new-image-stage"><div id="new-image-preview-wrap"><img id="new-image-preview" alt=""></div></div><button id="confirm-image" type="button">Insert image</button><p class="hint">You can resize it afterward. Included in PDF/session exports; omitted from .tex.</p></dialog><dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title">Insert notation</h2><button id="close">Close</button></div><div class="toolbar" role="tablist" aria-label="Math helpers"><button id="tab-notation" role="tab" aria-selected="true">Notation</button><button id="tab-format" role="tab" aria-selected="false">Format</button></div><div id="quick" role="group" aria-label="Common notation"></div><label id="notation-label" for="notation">All notation</label><select id="notation"></select><label id="alignment-label" hidden>Align rows<select id="alignment"><option value="relation">At equals / relations</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="manual">Keep manual &amp; markers</option></select></label><p id="notation-help" class="hint"></p><div id="fields"></div><details><summary>LaTeX to insert</summary><pre id="notation-source" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details><div id="formula-preview"></div><p id="formula-error" role="status"></p><div class="actions"><label id="display-label"><input type="checkbox" id="display" checked> Display math</label><button id="insert">Insert</button><button id="insert-line" type="button">Insert on separate line</button></div></dialog>
+<p><strong>Export session:</strong> the current tab, including images and history. <strong>Export workspace:</strong> all documents, folders and saved history. <strong>Import backup</strong> opens a single-session file in a new tab when space is available; a workspace backup replaces the workspace after confirmation.</p>
+<p>Drafts and images save in this browser. Export a workspace backup to transfer them between browsers or to the offline editor.</p>
+</details>
+<details><summary>Offline editor</summary>
+<p>Open the downloaded HTML file in a browser. It checks for updates when opened, when you reconnect and once a day while running. Update now lets you select the original file on supported browsers. Otherwise, download a new copy.</p>
+</details>
+</div></details></section>
+<footer><a style="color:inherit" href="../KaTeX%20Editor.html" download="KaTeX Editor.html">Download offline editor</a></footer></dialog><dialog id="rename-dialog" aria-labelledby="rename-title"><form id="rename-form"><div class="dialog-head"><h2 id="rename-title">Rename tab</h2><button id="cancel-rename" type="button">Cancel</button></div><label for="document-name">Name</label><input id="document-name" type="text" maxlength="80" autocomplete="off" required><div class="actions" style="margin-top:12px"><button type="submit">Save name</button></div></form></dialog><dialog id="image-dialog" aria-labelledby="image-dialog-title"><div class="dialog-head"><h2 id="image-dialog-title">Insert image</h2><button id="cancel-image" type="button">Cancel</button></div><label for="new-image-width">Width (% of preview/page): <output id="new-image-width-value">50%</output></label><input id="new-image-width" type="range" min="20" max="100" step="5" value="50" style="width:100%"><div class="new-image-stage"><div id="new-image-preview-wrap"><img id="new-image-preview" alt=""></div></div><button id="confirm-image" type="button">Insert image</button><p class="hint">You can resize it afterward. Included in PDF/session exports; omitted from .tex.</p></dialog><dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title">Insert notation</h2><button id="close">Close</button></div><div class="toolbar" role="tablist" aria-label="Math helpers"><button id="tab-notation" role="tab" aria-selected="true">Notation</button><button id="tab-format" role="tab" aria-selected="false">Format</button></div><div id="quick" role="group" aria-label="Common notation"></div><label id="notation-label" for="notation">All notation</label><select id="notation"></select><label id="alignment-label" hidden>Align rows<select id="alignment"><option value="relation">At equals / relations</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="manual">Keep manual &amp; markers</option></select></label><p id="notation-help" class="hint"></p><div id="fields"></div><details><summary>LaTeX to insert</summary><pre id="notation-source" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details><div id="formula-preview"></div><p id="formula-error" role="status"></p><div class="actions"><label id="display-label"><input type="checkbox" id="display" checked> Display math</label><button id="insert">Insert</button><button id="insert-line" type="button">Insert on separate line</button></div></dialog>
 <script src="vendor/katex.min.js"></script>
 <script src="vendor/auto-render.min.js"></script>
 <script src="editor.js"></script>

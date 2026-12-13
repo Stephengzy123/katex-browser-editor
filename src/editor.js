@@ -141,6 +141,7 @@ source.value=sample;
 try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved && typeof saved.source==='string'){source.value=saved.source;mode.value=saved.mode==='document'?'document':'equation';}}catch{}
 const sessionKey='local-katex-editor:session:v1'; // Also accepts the one-time capture from an older editor.
 const sessionFormat='local-katex-editor-session';
+let documentFont='sans', fullSizeMath=true, copiedAt;
 let historyBase=snapshot(),historyEdits=[],historyIndex=0,currentSource=source.value;
 let pendingEdit=null,lastEdit=null,composing=false,historyGroup=0,sessionDatabase=null,sessionReady=false,persistQueue=Promise.resolve();
 function caret(){return {start:source.selectionStart,end:source.selectionEnd,direction:source.selectionDirection||'none'};}
@@ -188,7 +189,7 @@ function normalizeSession(value){
   return {...value,edits,images:validateImageAssets(value.images)};
 }
 function sessionData(){
-  return {format:sessionFormat,version:2,name:activeTab()?.name,source:source.value,mode:mode.value,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',images:imageAssets,base:historyBase,edits:historyEdits,index:historyIndex,selection:caret(),documentFont:$('document-font').value,fullSizeMath:$('full-size-math').checked,updatedAt:Date.now()};
+  return {format:sessionFormat,version:2,name:activeTab()?.name,source:source.value,mode:mode.value,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',images:imageAssets,base:historyBase,edits:historyEdits,index:historyIndex,selection:caret(),documentFont,fullSizeMath,copiedAt,updatedAt:Date.now()};
 }
 function restoreSession(value){
   const session=normalizeSession(value);
@@ -196,12 +197,13 @@ function restoreSession(value){
   historyBase={...session.base};historyEdits=session.edits;historyIndex=session.index;currentSource=session.source;source.value=currentSource;
   const selection=validCaret(session.selection,currentSource.length)?session.selection:historyIndex?historyEdits[historyIndex-1].after:historyBase;
   source.setSelectionRange(selection.start,selection.end,selection.direction);
-  $('document-font').value=session.documentFont==='serif'?'serif':'sans';
-  mode.value=session.mode;setTheme(session.theme);$('full-size-math').checked=session.fullSizeMath!==false;
+  copiedAt=Number.isSafeInteger(session.copiedAt)?session.copiedAt:undefined;
+  documentFont=session.documentFont==='serif'?'serif':'sans';
+  mode.value=session.mode;setTheme(session.theme);fullSizeMath=session.fullSizeMath!==false;
   historyGroup=historyEdits.reduce((max,edit)=>Math.max(max,edit.group),0);lastEdit=null;pendingEdit=null;
 }
 function historyStatus(){
-  if($('history-info'))$('history-info').textContent=historyEdits.length.toLocaleString()+' recorded edits · '+historyIndex.toLocaleString()+' applied';
+  if($('history-info'))$('history-info').textContent=(copiedAt?'Copied '+new Date(copiedAt).toLocaleString()+' · ':'')+historyEdits.length.toLocaleString()+' recorded edits · '+historyIndex.toLocaleString()+' applied';
 }
 function commitEdit(type='insertReplacementText',before=pendingEdit){
   const next=source.value;if(next===currentSource){pendingEdit=null;return;}
@@ -237,7 +239,7 @@ source.addEventListener('blur',()=>{lastEdit=null;});
 source.addEventListener('pointerdown',()=>{lastEdit=null;});
 source.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key))lastEdit=null;});
 document.addEventListener('keydown',event=>{
-  if(!activeTab()||$('settings-dialog').open||$('rename-dialog').open||document.activeElement===$('document-name')||dialog.open||$('image-dialog').open||composing||event.altKey||!(event.metaKey||event.ctrlKey))return;
+  if(!activeTab()||$('file-dialog').open||$('settings-dialog').open||$('rename-dialog').open||document.activeElement===$('document-name')||dialog.open||$('image-dialog').open||composing||event.altKey||!(event.metaKey||event.ctrlKey))return;
   if(event.key.toLowerCase()==='z'){event.preventDefault();historyStep(event.shiftKey?1:-1);}
   else if(event.ctrlKey&&event.key.toLowerCase()==='y'){event.preventDefault();historyStep(1);}
 });
@@ -628,6 +630,42 @@ function closeFileMenu() {
   fileMenu.hidden = true;
   fileMenu.replaceChildren();
 }
+function duplicateEntry(item) {
+  captureActiveTab();
+  const now = Date.now();
+  const copyName = item.name.slice(0,75)+' copy';
+  function freshSession(session) {
+    const images = {};
+    for (const {id} of imageMarkers(session.source)) {
+      if (session.images[id]) images[id] = structuredClone(session.images[id]);
+    }
+    const selection = {start:0,end:0,direction:'none'};
+    return {...session, images, selection, copiedAt:now, updatedAt:now,
+      base:{source:session.source,...selection}, edits:[], index:0};
+  }
+  revealFolder(item.parent);
+  if (item.session) {
+    addTab(freshSession(item.session),copyName,item.parent,item.history,item.scrollSync);
+    return;
+  }
+  const copies = new Map();
+  const groups = folders.filter(group=>!inTrash(group) &&
+    (group===item || folderPath(group).includes(item)));
+  for (const group of groups) copies.set(group.id,crypto.randomUUID());
+  const documents = workspaceTabs.filter(tab=>copies.has(tab.parent) && !inTrash(tab)).map(tab=>({
+    ...tab,id:crypto.randomUUID(),parent:copies.get(tab.parent),closed:true,
+    session:freshSession(tab.session),view:{},lastOpened:0,starred:false
+  }));
+  for (const group of groups) {
+    folders.push({...group,id:copies.get(group.id),
+      parent:group===item?item.parent:copies.get(group.parent),
+      name:group===item?copyName:group.name});
+  }
+  workspaceTabs.push(...documents);
+  renderFiles();
+  save();
+}
+
 function newFolder(parent=null) {
   editFile({id:crypto.randomUUID(),name:'',parent});
 }
@@ -668,11 +706,7 @@ function showFileMenu(event,item=null,open=null) {
     if (item?.session) {
       action('Open',open,item.closed && full);
       action(item.starred?'Unstar':'Star',()=>toggleStar(item));
-      action('Duplicate',()=>{
-        captureActiveTab();
-        revealFolder(item.parent);
-        addTab(structuredClone(item.session),item.name+' copy',item.parent,item.history,item.scrollSync);
-      },full);
+      action('Duplicate',()=>duplicateEntry(item),full);
     } else {
       const parent = item?.id ?? null;
       action('New document',()=>{
@@ -687,22 +721,16 @@ function showFileMenu(event,item=null,open=null) {
       }
     }
     if (item) {
-      action('Rename…',()=>{
-        editFile(item);
-        $('file-name').select();
-      });
-      action('Move to…',()=>{
-        editFile(item);
-        $('destination').focus();
-      });
-      action('Scroll sync…',()=>{
-        editFile(item);
-        $('file-scroll').focus();
-      });
-      action('History…',()=>{
-        editFile(item);
-        $('keep-history').focus();
-      });
+      if (!item.session) action('Duplicate',()=>duplicateEntry(item));
+      action('Rename…',()=>editFile(item,'file-name'));
+      action('Move to…',()=>editFile(item,'destination'));
+      if (item.session) {
+        action('Font…',()=>editFile(item,'document-font'));
+        action('Full-size math…',()=>editFile(item,'full-size-math'));
+      }
+      action('Scroll sync…',()=>editFile(item,'file-scroll'));
+      action('History…',()=>editFile(item,'keep-history'));
+      action('View all settings…',()=>editFile(item));
       action('Move to Trash',()=>{
         trashItem(item);
         renderTabs();
@@ -746,7 +774,12 @@ $('make-folder').onclick = () => newFolder();
 
 $('file-defaults').onclick = () => editFile(null);
 $('cancel-file').onclick = () => $('file-dialog').close();
-function editFile(item) {
+function editFile(item,field=null) {
+  captureActiveTab();
+  const font = $('document-font');
+  const math = $('full-size-math');
+  font.value = item?.session?.documentFont==='serif'?'serif':'sans';
+  math.checked = item?.session?.fullSizeMath!==false;
   const creating = item && !item.name;
   $('file-title').textContent = !item ? 'Workspace defaults' : creating ? 'New folder' : item.session ? 'Document' : 'Folder';
   const name = $('file-name');
@@ -768,7 +801,22 @@ function editFile(item) {
   history.options[0].disabled = !item;
   history.options[0].textContent = 'Inherit';
   history.value = item ? item.history || 'inherit' : defaultHistory ? 'on' : 'off';
-  $('remove-file').hidden = !item || creating;
+  const title = $('file-title').textContent;
+  const fields = {'file-name':'Rename',destination:'Move to','keep-history':'Edit history',
+    'file-scroll':'Scroll sync','document-font':'Document font','full-size-math':'Full-size math'};
+  function showFields(only) {
+    $('file-title').textContent = only ? fields[only] : title;
+    for (const id of Object.keys(fields)) {
+      const applicable = ['document-font','full-size-math'].includes(id) ? item?.session :
+        ['file-name','destination'].includes(id) ? item : true;
+      $(id).parentElement.hidden = !applicable || Boolean(only && id!==only);
+    }
+    $('history-note').hidden = Boolean(only && only!=='keep-history');
+    $('remove-file').hidden = !item || creating || Boolean(only);
+    $('all-settings').hidden = !only;
+  }
+  showFields(field);
+  $('all-settings').onclick = () => showFields(null);
   $('remove-file').onclick = () => {
     trashItem(item);
     finish();
@@ -786,7 +834,14 @@ function editFile(item) {
       item.parent = destination.value || null;
       item.history = history.value;
       item.scrollSync = sync.value;
-      if (item.session) item.session.name = item.name;
+      if (item.session) {
+        Object.assign(item.session,{name:item.name,documentFont:font.value,fullSizeMath:math.checked});
+        if (item.id===activeTabId) {
+          documentFont=font.value;
+          fullSizeMath=math.checked;
+          render();
+        }
+      }
       if (creating) {
         revealFolder(item.parent);
         folders.push(item);
@@ -799,6 +854,8 @@ function editFile(item) {
     finish();
   };
   $('file-dialog').showModal();
+  if (field) $(field).focus();
+  if (field==='file-name') name.select();
 }
 
 function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,defaultScrollSync:scrollSync.checked,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
@@ -863,7 +920,7 @@ function renderTabs(){
   $('columns').hidden=empty;
   $('editor-info').hidden=empty;
   $('history-info').hidden=empty;
-  for(const id of ['download','download-pdf','export-session','full-size-math','document-font']) $(id).disabled=empty;
+  for(const id of ['download','download-pdf','export-session','current-document']) $(id).disabled=empty;
   const list=$('document-tabs');list.replaceChildren();
   renderFiles();
   for(const tab of openTabs()){
@@ -1325,8 +1382,8 @@ function unwrapEquation(value){
 function render(){
   const previewScroll=preview.scrollTop;
   $('error').textContent=''; preview.replaceChildren();previewSourceBlocks.length=0;
-  preview.dataset.font=$('document-font').value;
-  preview.dataset.fullSize=String($('full-size-math').checked);
+  preview.dataset.font=documentFont;
+  preview.dataset.fullSize=String(fullSizeMath);
   if(source.value.trim()){
     try{
       if(mode.value==='equation'){
@@ -1334,7 +1391,7 @@ function render(){
         katex.render(tex,preview,{...options,displayMode:true});
       }else{
         renderDocumentImages(source.value);
-        renderMathInElement(preview,{...options,ignoredClasses:['editor-image'],preProcess:tex=>$('full-size-math').checked?String.fromCharCode(92)+'displaystyle '+tex:tex,delimiters:[...environmentDelimiters,{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],errorCallback:message=>{$('error').textContent=message;}});
+        renderMathInElement(preview,{...options,ignoredClasses:['editor-image'],preProcess:tex=>fullSizeMath?String.fromCharCode(92)+'displaystyle '+tex:tex,delimiters:[...environmentDelimiters,{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],errorCallback:message=>{$('error').textContent=message;}});
       }
     }catch(error){$('error').textContent=error.message;}
   }
@@ -1564,11 +1621,10 @@ $('download-pdf').addEventListener('click',async()=>{
   }catch{$('status').textContent='Could not open printing. Use your browser’s Print command and choose Save as PDF.';}
   finally{preparingPdf=false;$('download-pdf').disabled=false;}
 });
-$('document-font').addEventListener('change',()=>{
-  preview.dataset.font=$('document-font').value;
-  save();
-});
-$('full-size-math').addEventListener('change',()=>{render();save();});
+$('current-document').onclick = () => {
+  $('settings-dialog').close();
+  editFile(activeTab());
+};
 const scrollSync = $('scroll-sync');
 const scrollSyncKey = 'local-katex-editor:scroll-sync';
 try {

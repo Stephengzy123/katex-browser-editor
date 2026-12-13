@@ -44,6 +44,8 @@ Supported delimiters include `$…$`, `$$…$$`, `\(…\)`, and `\[…\]`.
 
 Use **Insert notation** to build formulas from editable fields. Use **Format** to apply alignment or other layouts to selected source text.
 
+Use **Settings → Document settings** for the active document’s font and full-size math. In Files, right-click a document or folder for a single setting. **View all settings** opens the full form. Duplicating a document or folder starts each copied document with a fresh undo history and a copy timestamp.
+
 ## Basic Markdown
 
 Start a line with `-# ` for small text, such as `-# Source: **Question 3**`.

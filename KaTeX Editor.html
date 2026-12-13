@@ -2525,8 +2525,10 @@ setHelperTab('notation');render();initializeSession();
     start = offset-match[1].length-1;
     if (mode.value==='document' && !inMathAt(source.value,start)) return;
     const prefix = match[1];
-    if (commands.includes(prefix) && !Object.hasOwn(variants,prefix)) return;
-    matches = commands.filter(name=>name.startsWith(prefix)).flatMap(name=>{
+    // A complete command can still be the prefix of a longer one (e.g. in → int).
+    matches = commands.filter(name =>
+      name.startsWith(prefix) && (name!==prefix || Object.hasOwn(variants,name))
+    ).flatMap(name=>{
       if (variants[name]) return variants[name].map(option=>({name,...option}));
       const sample = examples[name] || '';
       const suffix = sample.startsWith('{') ? sample.replace(/\{[^}]*\}/g,'{}') : '';
@@ -2616,7 +2618,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="27" data-digest="f414d5b640ef468631196bc9034be4b56659ea58b3e84481e4e23a4538e3844e">(() => {
+</script><script data-build="28" data-digest="00fadc052f1cb4c02d9a90e39b958ec683486ac1c8f95fb8fee7e6a4fa3e006d">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

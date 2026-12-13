@@ -221,8 +221,10 @@
     start = offset-match[1].length-1;
     if (mode.value==='document' && !inMathAt(source.value,start)) return;
     const prefix = match[1];
-    if (commands.includes(prefix) && !Object.hasOwn(variants,prefix)) return;
-    matches = commands.filter(name=>name.startsWith(prefix)).flatMap(name=>{
+    // A complete command can still be the prefix of a longer one (e.g. in → int).
+    matches = commands.filter(name =>
+      name.startsWith(prefix) && (name!==prefix || Object.hasOwn(variants,name))
+    ).flatMap(name=>{
       if (variants[name]) return variants[name].map(option=>({name,...option}));
       const sample = examples[name] || '';
       const suffix = sample.startsWith('{') ? sample.replace(/\{[^}]*\}/g,'{}') : '';

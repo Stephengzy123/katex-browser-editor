@@ -147,6 +147,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
   }
   #splitter::after{content:"";width:4px;height:44px;border-radius:3px;background:#8887}
   #splitter:hover::after,#splitter:focus::after{background:currentColor}
+  #splitter.snapped::after{background:var(--ring);height:64px}
 }
 @media screen{
   #preview{font-size:var(--preview-size,100%)}

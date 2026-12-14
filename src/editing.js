@@ -6,12 +6,25 @@
     columns.style.setProperty('--source-width', 'calc(' + width + '% - 9px)');
     splitter.setAttribute('aria-valuenow', width);
   }
-  splitter.onpointerdown = event => splitter.setPointerCapture(event.pointerId);
+  let grabOffset = 0;
+  splitter.onpointerdown = event => {
+    if (!event.isPrimary || event.button!==0) return;
+    const handle = splitter.getBoundingClientRect();
+    grabOffset = event.clientX - handle.left - handle.width/2;
+    splitter.setPointerCapture(event.pointerId);
+  };
   splitter.onpointermove = event => {
     if (!splitter.hasPointerCapture(event.pointerId)) return;
     const box = columns.getBoundingClientRect();
-    resize(100 * (event.clientX - box.left) / box.width);
+    const percent = 100 * (event.clientX - grabOffset - box.left) / box.width;
+    // A slightly wider release zone prevents jitter at the snap boundary.
+    const radius = splitter.classList.contains('snapped') ? 2 : 1.5;
+    const snapped = Math.abs(percent - 50) <= radius;
+    splitter.classList.toggle('snapped', snapped);
+    const next = snapped ? 50 : Math.round(percent);
+    if (next !== Number(splitter.getAttribute('aria-valuenow'))) resize(next);
   };
+  splitter.onlostpointercapture = () => splitter.classList.remove('snapped');
   splitter.ondblclick = () => resize(50);
   splitter.onkeydown = event => {
     const width = Number(splitter.getAttribute('aria-valuenow'));

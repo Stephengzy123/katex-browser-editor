@@ -109,7 +109,7 @@ Keyboard shortcuts:
 
 Open **Files** to find saved documents. Existing tabs migrate to the workspace root. Closing a tab keeps the document. Use **…** beside any folder or document to rename it, move it, or change its history setting. Choose **Workspace root** to move it out of a folder. Moving a folder moves its contents. In **All files**, drag a document above or below another document to reorder it, or drop a document or folder onto a folder or **Workspace root**. The open tab order stays independent.
 
-**Recent** shows the most recently opened documents first. Click the star beside a document to add it to **Starred**. Use **… → Move to Trash** to remove a document or folder from the tree. **Trash** retains these items in local storage and workspace backups until you restore or permanently delete them. Restoring a folder brings back its contents. Documents return to their original folder when available, otherwise to the root.
+**Recent** shows the most recently opened documents first. Click the star beside a document to add it to **Starred**. Use **… → Move to Trash** to remove a document or folder from the tree. Trash items are permanently removed after 30 days by default. Set a custom number of days or Never in **Files → Defaults**. Cleanup runs when the editor starts and when you open Trash. Existing items get a fresh period on upgrade or workspace import. Restoring a folder brings back its contents. Documents return to their original folder when available, otherwise to the root.
 
 Choose the font for new documents in **Files → Defaults**. Existing documents, copies and imports keep their own fonts.
 

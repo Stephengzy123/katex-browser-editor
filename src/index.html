@@ -138,6 +138,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 </div>
 <input id="find-file" type="search" placeholder="Search documents" aria-label="Search documents">
 <div class="file-row"><button id="make-folder">New folder</button><button id="file-defaults">Defaults</button><button id="trash-select" hidden>Select</button></div>
+<small id="retention-info" hidden></small>
 <div id="trash-actions" hidden>
 <div class="file-row"><label><input type="checkbox" id="trash-all"> Select all</label><span id="trash-count" role="status"></span></div>
 <div class="file-row"><button id="trash-restore">Restore</button><button id="trash-delete">Delete forever…</button></div>
@@ -161,6 +162,10 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <small id="history-note">Off clears saved history for affected documents. Undo still works until reload.</small>
 <label>Follow source scrolling<select id="file-scroll"><option value="inherit">Inherit</option><option value="on">On</option><option value="off">Off</option></select></label>
 <label class="preview-setting"><span id="font-label">Document font</span> <select id="document-font"><option value="sans">Sans serif</option><option value="serif">Serif (LaTeX)</option></select></label><label class="preview-setting"><input type="checkbox" id="full-size-math" checked> Full-size math</label>
+<div id="retention-settings">
+<label>Delete Trash items automatically<select id="retention-mode"><option value="days">After a set number of days</option><option value="never">Never</option></select></label>
+<label>Days in Trash<input id="retention-days" type="number" min="1" max="36500" required></label>
+</div>
 <button type="button" id="all-settings">View all settings</button>
 <div class="actions"><button type="button" id="remove-file">Move to Trash</button><button type="button" id="cancel-file">Cancel</button><button>Save</button></div>
 </form></dialog>
@@ -221,7 +226,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <p>Keep up to 10 tabs open. Closing the last tab leaves a blank workspace. Reopen documents from Files, search by name, or use Recent and Starred.</p>
 <p>Right-click empty space in Files to create at the root. Right-click a folder to create inside it. Drag items onto a folder or Workspace root to move them, or use ⋯ → Move to. Drag a document above or below another to reorder it.</p>
 <p>Duplicate copies the current contents with fresh undo history. Duplicating a folder does this for every document inside it. The copy time appears under Current document.</p>
-<p>Trash retains deleted items and uses storage. Use <strong>Select</strong> to restore or permanently delete several items. Select all applies to the current search results. Click the workspace size to see the largest documents and how much space Trash uses.</p>
+<p>Trash items expire after 30 days by default. Choose a different period or Never in Files → Defaults. The editor checks when it starts and when you open Trash. Imported items get a fresh retention period. Use <strong>Select</strong> to restore or permanently delete several items. Select all applies to the current search results. Click the workspace size to see the largest documents and how much space Trash uses.</p>
 </details>
 <details><summary>Editing and navigation</summary>
 <p>Undo with Cmd+Z or Ctrl+Z. Redo with Cmd+Shift+Z or Ctrl+Shift+Z. Turning saved history off keeps undo available until reload. The current document still autosaves.</p>

@@ -372,6 +372,7 @@ function showFiles(visible) {
   $('files').hidden = !visible;
   $('show-files').setAttribute('aria-expanded',String(visible));
   if (visible) {
+    if (fileView==='trash') cleanTrash();
     renderFiles();
     measureWorkspace(workspaceData());
   }
@@ -432,11 +433,30 @@ function restoreItems(items) {
   save();
   renderFiles();
 }
+let retentionDays = 30;
+let retentionStart = Date.now();
+function expiredTrash(days) {
+  if (!days) return [];
+  const cutoff = Date.now() - days*86400000;
+  return [...folders,...workspaceTabs].filter(item=>
+    item.deletedAt && Math.max(item.deletedAt,retentionStart)<=cutoff);
+}
+function cleanTrash() {
+  const expired = expiredTrash(retentionDays);
+  if (!expired.length) return;
+  removeTrash(expired);
+  save();
+}
 function purgeItems(items) {
   if (!items.length) return;
   const label = items.length===1 ? '“'+items[0].name+'”' : items.length+' selected items';
   const contents = items.some(item=>!item.session) ? ' including folder contents' : '';
   if (!confirm('Permanently delete '+label+contents+'? This cannot be undone.')) return;
+  removeTrash(items);
+  save();
+  renderFiles();
+}
+function removeTrash(items) {
   selectingTrash = false;
   const selected = new Set(items);
   const removed = new Set();
@@ -450,8 +470,6 @@ function purgeItems(items) {
   for (const entry of [...folders,...workspaceTabs]) {
     if (removed.has(entry.parent)) entry.parent = null;
   }
-  save();
-  renderFiles();
 }
 function documentsIn(parent) {
   return workspaceTabs.filter(doc=>!doc.deletedAt && (doc.parent??null)===parent)
@@ -500,6 +518,7 @@ for (const control of $('file-views').children) {
   control.onclick = () => {
     selectingTrash = false;
     fileView = control.dataset.view;
+    if (fileView==='trash') cleanTrash();
     $('find-file').value = '';
     renderFiles();
   };
@@ -510,6 +529,10 @@ function renderFiles() {
     control.setAttribute('aria-pressed',String(control.dataset.view===fileView));
   }
   if (fileView!=='trash') selectingTrash = false;
+  $('retention-info').hidden = fileView!=='trash';
+  $('retention-info').textContent = retentionDays
+    ? 'Items expire after '+retentionDays+(retentionDays===1?' day.':' days.')
+    : 'Automatic deletion is off.';
   $('trash-select').hidden = fileView!=='trash';
   $('trash-select').textContent = selectingTrash?'Cancel':'Select';
   $('trash-actions').hidden = !selectingTrash;
@@ -776,6 +799,16 @@ $('file-defaults').onclick = () => editFile(null);
 $('cancel-file').onclick = () => $('file-dialog').close();
 function editFile(item,field=null) {
   captureActiveTab();
+  const retention = $('retention-mode');
+  const days = $('retention-days');
+  $('retention-settings').hidden = Boolean(item);
+  retention.value = retentionDays ? 'days' : 'never';
+  days.value = retentionDays || 30;
+  retention.onchange = () => {
+    days.disabled = Boolean(item) || retention.value==='never';
+    days.parentElement.hidden = days.disabled;
+  };
+  retention.onchange();
   const font = $('document-font');
   const math = $('full-size-math');
   $('font-label').textContent = item ? 'Document font' : 'Font for new documents';
@@ -849,6 +882,13 @@ function editFile(item,field=null) {
         folders.push(item);
       }
     } else {
+      const nextDays = days.disabled ? 0 : days.valueAsNumber;
+      if (nextDays!==retentionDays) {
+        const expired = expiredTrash(nextDays);
+        if (expired.length && !confirm('This change permanently deletes '+expired.length+' expired Trash item(s), including folder contents. Continue?')) return;
+        retentionDays = nextDays;
+        if (expired.length) removeTrash(expired);
+      }
       defaultFont = font.value;
       defaultHistory = history.value==='on';
       scrollSync.checked = sync.value==='on';
@@ -861,7 +901,7 @@ function editFile(item,field=null) {
   if (field==='file-name') name.select();
 }
 
-function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,defaultFont,defaultScrollSync:scrollSync.checked,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
+function workspaceData(){captureActiveTab();return {format:workspaceFormat,version:2,folders,defaultHistory,defaultFont,retentionDays,retentionStart,defaultScrollSync:scrollSync.checked,activeId:activeTabId,theme:document.documentElement.dataset.theme==='dark'?'dark':'light',tabs:workspaceTabs.map(savedDocument),updatedAt:Date.now()};}
 function normalizeWorkspace(value){
   if(!value||![1,2].includes(value.version)||value.format!==workspaceFormat||!Array.isArray(value.tabs)||!['light','dark'].includes(value.theme))throw Error('This is not a valid KaTeX tabs backup.');
   const ids=new Set();
@@ -945,7 +985,9 @@ function restoreTab(tab,theme){
   for(const control of document.querySelectorAll('[data-expand]')){control.textContent=columns.dataset.expanded===control.dataset.expand?'Restore':'Expand';control.setAttribute('aria-expanded',String(columns.dataset.expanded===control.dataset.expand));}
   render();historyStatus();renderTabs();source.scrollTop=tab.view?.sourceScroll||0;preview.scrollTop=tab.view?.previewScroll||0;
 }
-function restoreWorkspace(value){const data=normalizeWorkspace(value);folders=data.folders;defaultHistory=data.defaultHistory;workspaceTabs=data.tabs;activeTabId=data.activeId;
+function restoreWorkspace(value, importing=false){const data=normalizeWorkspace(value);folders=data.folders;defaultHistory=data.defaultHistory;workspaceTabs=data.tabs;activeTabId=data.activeId;
+  retentionDays = Number.isInteger(data.retentionDays) && data.retentionDays>=0 && data.retentionDays<=36500 ? data.retentionDays : 30;
+  retentionStart = !importing && Number.isSafeInteger(data.retentionStart) && data.retentionStart>0 ? data.retentionStart : Date.now();
   defaultFont = data.defaultFont==='serif'?'serif':'sans';
   if (typeof data.defaultScrollSync==='boolean') scrollSync.checked=data.defaultScrollSync;
   if (activeTab()) restoreTab(activeTab(),data.theme);
@@ -1019,6 +1061,8 @@ async function initializeSession(){
     if(saved){try{restoreSession(saved);}catch{}}
     const tab={id:crypto.randomUUID(),name:normalizedName(saved?.name,'Untitled 1'),session:sessionData(),view:{}};workspaceTabs=[tab];activeTabId=tab.id;
   }
+  const expired = expiredTrash(retentionDays);
+  if (expired.length) removeTrash(expired);
   if (activeTab()) activeTab().lastOpened=Date.now();
   sessionReady=true;source.disabled=false;render();historyStatus();renderTabs();save();
 }
@@ -1064,7 +1108,7 @@ $('session-file').addEventListener('change',async event=>{
     const raw=JSON.parse(await file.text());
     const value=raw.format===workspaceFormat?normalizeWorkspace(raw):normalizeSession(raw);
     if(sessionDatabase){try{sessionDatabase.transaction('sessions','readwrite').objectStore('sessions').put(workspaceData(),'before-import');}catch{}}
-    if(value.format===workspaceFormat){if(!confirm('Replace all documents and folders with this backup?'))return;restoreWorkspace(value);save();$('status').textContent='Workspace imported.';}
+    if(value.format===workspaceFormat){if(!confirm('Replace all documents and folders with this backup?'))return;restoreWorkspace(value,true);save();$('status').textContent='Workspace imported.';}
     else if(addTab(value,normalizedName(value.name,file.name.replace(/\.json$/i,''))))$('status').textContent='Session imported in a new tab with undo/redo history.';
   }catch(error){$('status').textContent=error.message||'Could not import this session.';}
   event.target.value='';

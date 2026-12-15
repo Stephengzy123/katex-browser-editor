@@ -78,7 +78,15 @@
   new MutationObserver(position).observe($('document-tabs'),{childList:true});
   position();
 
+  const clickToEdit = $('preview-click-edit');
+  const clickPreference = 'local-katex-editor:preview-click-edit';
+  try { clickToEdit.checked = localStorage.getItem(clickPreference)==='on'; } catch {}
+  clickToEdit.onchange = () => {
+    try { localStorage.setItem(clickPreference,clickToEdit.checked?'on':'off'); } catch {}
+  };
+
   preview.addEventListener('click',event => {
+    if (columns.dataset.expanded==='preview' && !clickToEdit.checked) return;
     if (event.target.closest('button,input,a,.editor-image') || !getSelection().isCollapsed) return;
     const block = previewSourceBlocks.findLast(entry=>entry.element.contains(event.target));
     if (!block && !event.target.closest('.katex')) return;

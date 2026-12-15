@@ -515,6 +515,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section>
 <h3>Editor</h3>
 <div class="preference"><span>Theme</span><button id="theme" type="button">Light</button></div>
+<label class="preference">Click expanded preview to edit<input type="checkbox" id="preview-click-edit"></label>
 <label class="preference">Suggest LaTeX commands<input type="checkbox" id="completion-enabled" checked></label>
 <label class="preference">Follow source scrolling by default<input type="checkbox" id="scroll-sync"></label>
 </section>
@@ -560,7 +561,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 </details>
 <details><summary>Editing and navigation</summary>
 <p>Undo with Cmd+Z or Ctrl+Z. Redo with Cmd+Shift+Z or Ctrl+Shift+Z. Turning saved history off keeps undo available until reload. The current document still autosaves.</p>
-<p>Expand either pane to fit the window. Restore returns to the split view. Scroll sync follows the source while you type or scroll in split view. Click preview text to jump to its source line.</p>
+<p>Expand either pane to fit the window. Restore returns to the split view. Scroll sync follows the source while you type or scroll in split view. In split view, click preview text to jump to its source line. To enable this in expanded view, turn on <strong>Click expanded preview to edit</strong> in Settings.</p>
 </details>
 <details><summary>Images</summary>
 <p><strong>Insert image</strong> switches Equation tabs to Text + math after confirmation. In Text + math mode, insert images, with the cursor outside a formula. Choose a width before inserting (50% by default), then resize or remove it in split view. Those changes can be undone.</p>
@@ -2452,7 +2453,15 @@ setHelperTab('notation');render();initializeSession();
   new MutationObserver(position).observe($('document-tabs'),{childList:true});
   position();
 
+  const clickToEdit = $('preview-click-edit');
+  const clickPreference = 'local-katex-editor:preview-click-edit';
+  try { clickToEdit.checked = localStorage.getItem(clickPreference)==='on'; } catch {}
+  clickToEdit.onchange = () => {
+    try { localStorage.setItem(clickPreference,clickToEdit.checked?'on':'off'); } catch {}
+  };
+
   preview.addEventListener('click',event => {
+    if (columns.dataset.expanded==='preview' && !clickToEdit.checked) return;
     if (event.target.closest('button,input,a,.editor-image') || !getSelection().isCollapsed) return;
     const block = previewSourceBlocks.findLast(entry=>entry.element.contains(event.target));
     if (!block && !event.target.closest('.katex')) return;
@@ -2705,7 +2714,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="35" data-digest="e6d038c52ae68d090be2dac4cd0f4bfda9dd2cb69ea52f199e9988cd593cd186">(() => {
+</script><script data-build="36" data-digest="19cf3784528a9ef180efa75769a7d55686d018c6f8a84b139be05e3daaa02190">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

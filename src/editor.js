@@ -94,6 +94,18 @@ PROOF_NOTATIONS.push({id:'layout-equation',group:'Environments and layouts',labe
 function notationTex(notation, values) {
     return notation.template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? notation.fields.find(f => f.key === key)?.value ?? '');
 }
+// Skip Markdown code before looking for math delimiters, preserving source offsets.
+function markdownCodeEnd(text, start) {
+  if (text[start] !== '`') return start;
+  if (text.startsWith('```',start) && /^ {0,3}$/.test(text.slice(text.lastIndexOf('\n',start)+1,start))) {
+    const closing = /^ {0,3}```[ \t]*$/gm;
+    closing.lastIndex = start+3;
+    return closing.test(text) ? closing.lastIndex : text.length;
+  }
+  const end = text.indexOf('`',start+1);
+  return end>start+1 ? end+1 : start;
+}
+
 /** Determine whether the cursor is already inside supported math delimiters. */
 function mathContextAt(source,position){
   let context=null;
@@ -101,6 +113,8 @@ function mathContextAt(source,position){
     if(context&&source.startsWith(context.close,i)){i+=context.close.length-1;context=null;continue;}
     if(source.startsWith('\\$',i)){i++;continue;}
     if(!context){
+      const codeEnd = markdownCodeEnd(source,i);
+      if (codeEnd>i) {i=codeEnd-1;continue;}
       const environment=/^\\begin\{(align\*?|alignat\*?|gather\*?|equation\*?|CD)\}/.exec(source.slice(i));
       if(environment){context={close:'\\end{'+environment[1]+'}',display:true};i+=environment[0].length-1;continue;}
       const delimiter=source.startsWith('$$',i)?['$$','$$',true]:source.startsWith('\\[',i)?['\\[','\\]',true]:source.startsWith('\\(',i)?['\\(','\\)',false]:source[i]==='$'?['$','$',false]:null;
@@ -1166,6 +1180,8 @@ function markdownMathTokens(text){
   const tokens=[],prefix='\uE000'+crypto.randomUUID()+'-';let masked='',start=0;
   const delimiters=[['$$','$$'],['\\[','\\]'],['\\(','\\)'],['$','$']];
   for(let i=0;i<text.length;){
+    const codeEnd = markdownCodeEnd(text,i);
+    if (codeEnd>i) {i=codeEnd;continue;}
     const environment=text.startsWith('\\begin{',i)?/^\\begin\{(align\*?|alignat\*?|gather\*?|equation\*?|CD)\}/.exec(text.slice(i)):null;
     const delimiter=environment?[environment[0],'\\end{'+environment[1]+'}']:delimiters.find(([open])=>text.startsWith(open,i));
     if(delimiter){

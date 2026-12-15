@@ -178,10 +178,19 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <span id="status" role="status"></span>
 </div>
 <div class="columns" id="columns"><section id="source-panel"><h2 class="panel-heading"><label for="source">LaTeX source</label><button type="button" data-expand="source">Expand</button></h2><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="LaTeX source" placeholder="Type LaTeX here…"></textarea></section><div id="splitter" role="separator" aria-label="Source width" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="50" tabindex="0" title="Drag to resize · Double-click to reset"></div>
-<section id="preview-panel"><h2 class="panel-heading"><span>Preview</span><span id="zoom"><button id="smaller" aria-label="Zoom out">−</button><button id="zoom-level" title="Reset preview zoom">100%</button><button id="larger" aria-label="Zoom in">+</button></span><button type="button" data-expand="preview">Expand</button></h2><div id="preview" aria-label="Rendered LaTeX preview"></div><p id="error" role="status"></p></section></div>
+<section id="preview-panel"><h2 class="panel-heading"><span>Preview</span><span id="zoom"><button id="smaller" aria-label="Zoom out">−</button><button id="zoom-level" title="Reset preview zoom">100%</button><button id="larger" aria-label="Zoom in">+</button></span><button id="print-preview" type="button" aria-haspopup="dialog">Print</button><button type="button" data-expand="preview">Expand</button></h2><div id="preview" aria-label="Rendered LaTeX preview"></div><p id="error" role="status"></p></section></div>
 
 <div id="editor-info"><span id="position"></span><span id="save-state"></span></div>
 <div id="suggestions" hidden role="listbox" aria-label="LaTeX commands"></div>
+<dialog id="print-dialog" aria-labelledby="print-title">
+<form id="print-options">
+<h2 id="print-title">Print or save PDF</h2>
+<label>Paper size <select id="paper"><option>Letter</option><option>A4</option><option>A5</option><option>Legal</option></select></label>
+<label>Orientation <select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+<label>Margins (mm) <input type="number" id="margins" min="0" max="50" value="16" required></label>
+<label>Text size (pt) <input type="number" id="print-size" min="6" max="32" step="0.5" value="12" required></label>
+<div><button type="button" id="cancel-print">Cancel</button> <button type="submit">Continue to print…</button></div>
+</form></dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section>
 <h3>Editor</h3>
 <div class="preference"><span>Theme</span><button id="theme" type="button">Light</button></div>
@@ -238,7 +247,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <p>Local <strong>PNG/JPEG only</strong>: at most 10 MB, 25 megapixels and 16,000 pixels per side before processing. Images are re-encoded, with metadata removed, and reduced to at most 2,400 pixels per side. Stored images are limited to 5 MB each, 25 MB total and 32 images per tab, including images retained for undo. No SVG, GIF or remote image links.</p>
 </details>
 <details><summary>Downloads and backups</summary>
-<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the browser print dialog; choose Save as PDF. Only the rendered document is printed, including images, on a white page.</p>
+<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the same setup as Print beside Preview. Choose paper size, orientation, margins and text size, then select Save as PDF in the browser dialog. Only the rendered document is printed, including images, on a white page.</p>
 <p><strong>Export session:</strong> the current tab, including images and history. <strong>Export workspace:</strong> all documents, folders and saved history. <strong>Import backup</strong> opens a single-session file in a new tab when space is available; a workspace backup replaces the workspace after confirmation.</p>
 <p>Drafts and images save in this browser. Export a workspace backup to transfer them between browsers or to the offline editor.</p>
 </details>

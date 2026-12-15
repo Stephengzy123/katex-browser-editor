@@ -145,6 +145,10 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 #session-menu{position:relative;font-size:14px}#session-menu summary{cursor:pointer;padding:6px 10px;border:1px solid #aaa}#session-menu[open]{padding:8px;border:1px solid #aaa}#session-menu .actions{margin:10px 0}#session-menu p{max-width:320px;margin-bottom:0}
 @media(max-width:700px){.columns{grid-template-columns:minmax(0,1fr)}}
 
+#print-options{display:grid;gap:14px}
+#print-options label{display:flex;align-items:center;justify-content:space-between;gap:1em}
+#print-options :is(input,select){width:9em}
+#print-options div{text-align:right}
 @page{size:letter;margin:16mm}
 @media print{
   :root{color-scheme:light!important}
@@ -508,10 +512,19 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <span id="status" role="status"></span>
 </div>
 <div class="columns" id="columns"><section id="source-panel"><h2 class="panel-heading"><label for="source">LaTeX source</label><button type="button" data-expand="source">Expand</button></h2><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="LaTeX source" placeholder="Type LaTeX here…"></textarea></section><div id="splitter" role="separator" aria-label="Source width" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="50" tabindex="0" title="Drag to resize · Double-click to reset"></div>
-<section id="preview-panel"><h2 class="panel-heading"><span>Preview</span><span id="zoom"><button id="smaller" aria-label="Zoom out">−</button><button id="zoom-level" title="Reset preview zoom">100%</button><button id="larger" aria-label="Zoom in">+</button></span><button type="button" data-expand="preview">Expand</button></h2><div id="preview" aria-label="Rendered LaTeX preview"></div><p id="error" role="status"></p></section></div>
+<section id="preview-panel"><h2 class="panel-heading"><span>Preview</span><span id="zoom"><button id="smaller" aria-label="Zoom out">−</button><button id="zoom-level" title="Reset preview zoom">100%</button><button id="larger" aria-label="Zoom in">+</button></span><button id="print-preview" type="button" aria-haspopup="dialog">Print</button><button type="button" data-expand="preview">Expand</button></h2><div id="preview" aria-label="Rendered LaTeX preview"></div><p id="error" role="status"></p></section></div>
 
 <div id="editor-info"><span id="position"></span><span id="save-state"></span></div>
 <div id="suggestions" hidden role="listbox" aria-label="LaTeX commands"></div>
+<dialog id="print-dialog" aria-labelledby="print-title">
+<form id="print-options">
+<h2 id="print-title">Print or save PDF</h2>
+<label>Paper size <select id="paper"><option>Letter</option><option>A4</option><option>A5</option><option>Legal</option></select></label>
+<label>Orientation <select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+<label>Margins (mm) <input type="number" id="margins" min="0" max="50" value="16" required></label>
+<label>Text size (pt) <input type="number" id="print-size" min="6" max="32" step="0.5" value="12" required></label>
+<div><button type="button" id="cancel-print">Cancel</button> <button type="submit">Continue to print…</button></div>
+</form></dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section>
 <h3>Editor</h3>
 <div class="preference"><span>Theme</span><button id="theme" type="button">Light</button></div>
@@ -568,7 +581,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <p>Local <strong>PNG/JPEG only</strong>: at most 10 MB, 25 megapixels and 16,000 pixels per side before processing. Images are re-encoded, with metadata removed, and reduced to at most 2,400 pixels per side. Stored images are limited to 5 MB each, 25 MB total and 32 images per tab, including images retained for undo. No SVG, GIF or remote image links.</p>
 </details>
 <details><summary>Downloads and backups</summary>
-<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the browser print dialog; choose Save as PDF. Only the rendered document is printed, including images, on a white page.</p>
+<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the same setup as Print beside Preview. Choose paper size, orientation, margins and text size, then select Save as PDF in the browser dialog. Only the rendered document is printed, including images, on a white page.</p>
 <p><strong>Export session:</strong> the current tab, including images and history. <strong>Export workspace:</strong> all documents, folders and saved history. <strong>Import backup</strong> opens a single-session file in a new tab when space is available; a workspace backup replaces the workspace after confirmation.</p>
 <p>Drafts and images save in this browser. Export a workspace backup to transfer them between browsers or to the offline editor.</p>
 </details>
@@ -1996,8 +2009,8 @@ function fitPrintMath(){
   restorePrintMath();
   const style=getComputedStyle(preview);
   const previewWidth=preview.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  // Match the Letter page and 16 mm margins in @page. A narrower dialog selection remains user-adjustable.
-  const width=Math.min(previewWidth,8.5*96-32*96/25.4)-2;
+
+  const width=Math.min(previewWidth,printWidthMm*96/25.4)-2;
   if(width<=0)return;
   for(const element of preview.querySelectorAll('.katex:not(.katex-prose)')){
     const naturalWidth=element.getBoundingClientRect().width;
@@ -2250,7 +2263,28 @@ $('insert-line').addEventListener('click',()=>insertNotation(true));
 fields.addEventListener('keydown',event=>{if(event.key==='Enter' && event.target.tagName!=='TEXTAREA'){event.preventDefault();$('insert').click();}});
 $('download').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([texWithoutImages(source.value)],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=downloadName()+'.tex';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='Downloaded '+downloadName()+'.tex.';});
 let preparingPdf=false;
-$('download-pdf').addEventListener('click',async()=>{
+let printWidthMm=215.9-32;
+const printStyle=document.createElement('style');
+document.head.append(printStyle);
+const printDialog=$('print-dialog');
+$('cancel-print').onclick=()=>printDialog.close();
+for(const id of ['print-preview','download-pdf']){
+  $(id).onclick=()=>{
+    if(preparingPdf)return;
+    $('settings-dialog').close();
+    printDialog.showModal();
+  };
+}
+$('print-options').addEventListener('submit',async event=>{
+  event.preventDefault();
+  printDialog.close();
+  const paper=$('paper').value;
+  const orientation=$('orientation').value;
+  const margins=$('margins').valueAsNumber;
+  const sizes={Letter:[215.9,279.4],A4:[210,297],A5:[148,210],Legal:[215.9,355.6]};
+  printWidthMm=sizes[paper][orientation==='landscape'?1:0]-2*margins;
+  printStyle.textContent=`@page{size:${paper} ${orientation};margin:${margins}mm}
+    @media print{#columns #preview{font-size:${$('print-size').valueAsNumber}pt!important}}`;
   if(preparingPdf)return;
   render();
   if($('error').textContent){$('status').textContent='Fix the LaTeX preview error before exporting a PDF.';return;}
@@ -2360,7 +2394,7 @@ let settingsPointerOutside=false;
 function outsideSettings(event){const box=$('settings-dialog').getBoundingClientRect();return event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom;}
 $('settings-dialog').addEventListener('pointerdown',event=>{settingsPointerOutside=event.target===$('settings-dialog')&&outsideSettings(event);});
 $('settings-dialog').addEventListener('click',event=>{if(settingsPointerOutside&&event.target===$('settings-dialog')&&outsideSettings(event))$('settings-dialog').close();settingsPointerOutside=false;});
-for(const id of ['download','download-pdf','export-session','export-tabs','import-session'])$(id).addEventListener('click',()=>$('settings-dialog').close());
+for(const id of ['download','export-session','export-tabs','import-session'])$(id).addEventListener('click',()=>$('settings-dialog').close());
 function syncPreviewSourceHeight(){
   if(matchMedia('print').matches)return;
   const height=source.getBoundingClientRect().height;if(height<=0)return;
@@ -2714,7 +2748,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="36" data-digest="19cf3784528a9ef180efa75769a7d55686d018c6f8a84b139be05e3daaa02190">(() => {
+</script><script data-build="37" data-digest="8ce57de4fb5d18206546f9f09856b58804360d3da51aa24282f6f9807bd4a035">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

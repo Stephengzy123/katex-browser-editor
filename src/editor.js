@@ -1415,8 +1415,8 @@ function fitPrintMath(){
   restorePrintMath();
   const style=getComputedStyle(preview);
   const previewWidth=preview.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  // Match the Letter page and 16 mm margins in @page. A narrower dialog selection remains user-adjustable.
-  const width=Math.min(previewWidth,8.5*96-32*96/25.4)-2;
+
+  const width=Math.min(previewWidth,printWidthMm*96/25.4)-2;
   if(width<=0)return;
   for(const element of preview.querySelectorAll('.katex:not(.katex-prose)')){
     const naturalWidth=element.getBoundingClientRect().width;
@@ -1669,7 +1669,28 @@ $('insert-line').addEventListener('click',()=>insertNotation(true));
 fields.addEventListener('keydown',event=>{if(event.key==='Enter' && event.target.tagName!=='TEXTAREA'){event.preventDefault();$('insert').click();}});
 $('download').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([texWithoutImages(source.value)],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=downloadName()+'.tex';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='Downloaded '+downloadName()+'.tex.';});
 let preparingPdf=false;
-$('download-pdf').addEventListener('click',async()=>{
+let printWidthMm=215.9-32;
+const printStyle=document.createElement('style');
+document.head.append(printStyle);
+const printDialog=$('print-dialog');
+$('cancel-print').onclick=()=>printDialog.close();
+for(const id of ['print-preview','download-pdf']){
+  $(id).onclick=()=>{
+    if(preparingPdf)return;
+    $('settings-dialog').close();
+    printDialog.showModal();
+  };
+}
+$('print-options').addEventListener('submit',async event=>{
+  event.preventDefault();
+  printDialog.close();
+  const paper=$('paper').value;
+  const orientation=$('orientation').value;
+  const margins=$('margins').valueAsNumber;
+  const sizes={Letter:[215.9,279.4],A4:[210,297],A5:[148,210],Legal:[215.9,355.6]};
+  printWidthMm=sizes[paper][orientation==='landscape'?1:0]-2*margins;
+  printStyle.textContent=`@page{size:${paper} ${orientation};margin:${margins}mm}
+    @media print{#columns #preview{font-size:${$('print-size').valueAsNumber}pt!important}}`;
   if(preparingPdf)return;
   render();
   if($('error').textContent){$('status').textContent='Fix the LaTeX preview error before exporting a PDF.';return;}
@@ -1779,7 +1800,7 @@ let settingsPointerOutside=false;
 function outsideSettings(event){const box=$('settings-dialog').getBoundingClientRect();return event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom;}
 $('settings-dialog').addEventListener('pointerdown',event=>{settingsPointerOutside=event.target===$('settings-dialog')&&outsideSettings(event);});
 $('settings-dialog').addEventListener('click',event=>{if(settingsPointerOutside&&event.target===$('settings-dialog')&&outsideSettings(event))$('settings-dialog').close();settingsPointerOutside=false;});
-for(const id of ['download','download-pdf','export-session','export-tabs','import-session'])$(id).addEventListener('click',()=>$('settings-dialog').close());
+for(const id of ['download','export-session','export-tabs','import-session'])$(id).addEventListener('click',()=>$('settings-dialog').close());
 function syncPreviewSourceHeight(){
   if(matchMedia('print').matches)return;
   const height=source.getBoundingClientRect().height;if(height<=0)return;

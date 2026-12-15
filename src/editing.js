@@ -121,7 +121,9 @@
     overline:'{AB}', vec:'{v}', hat:'{x}', bar:'{x}', boxed:'{x}',
     mathbb:'{R}', mathcal:'{F}', mathbf:'{x}', mathrm:'{x}', text:'{text}'
   };
-  const symbols = 'alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega infty partial nabla pm mp times div cdot circ leq geq neq approx equiv sim cong propto parallel perp angle triangle degree forall exists in notin subset subseteq supset cup cap emptyset to rightarrow leftarrow implies iff sin cos tan arcsin arccos arctan log ln exp gcd det max min dots cdots ldots ddots iddots vdots quad qquad';
+  const delimiters = 'lfloor rfloor lceil rceil langle rangle lvert rvert lVert rVert';
+  const comparisons = 'le leq ge geq ne neq lt gt ll gg leqslant geqslant';
+  const symbols = 'alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega infty partial nabla pm mp times div cdot circ approx equiv sim cong propto parallel perp angle triangle degree forall exists in notin subset subseteq supset supseteq ni land lor lnot cup cap emptyset to gets rightarrow leftarrow implies iff sin cos tan arcsin arccos arctan log ln exp gcd det max min dots cdots ldots ddots iddots vdots quad qquad';
   const bounds = [
     {suffix:'',sample:''},
     {suffix:'_{}^{}',sample:'_{i=1}^{n}',label:'Lower and upper'},
@@ -153,7 +155,7 @@
     xrightarrow:arrows,
     xleftarrow:arrows
   };
-  const commands = [...new Set([...Object.keys(examples),...Object.keys(variants),...symbols.split(' ')])];
+  const commands = [...new Set([...Object.keys(examples),...Object.keys(variants),...comparisons.split(' '),...delimiters.split(' '),...symbols.split(' ')])];
   let selected, matches, start;
   function hide() {
     menu.hidden = true;

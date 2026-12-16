@@ -190,7 +190,12 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <label>Margins (mm) <input type="number" id="margins" min="0" max="50" value="16" required></label>
 <label>Text size (pt) <input type="number" id="print-size" min="6" max="32" step="0.5" value="12" required></label>
 <div><button type="button" id="cancel-print">Cancel</button> <button type="submit">Continue to print…</button></div>
-</form></dialog>
+<small>Use the browser dialog for final pagination and Save as PDF.</small>
+</form>
+<section id="print-layout" aria-label="Print layout">
+<div id="paper-stage"><div id="paper-sheet"><div id="paper-window"></div></div></div>
+<nav><button id="page-back" aria-label="Previous page">‹</button><span id="page-count" aria-live="polite"></span><button id="page-next" aria-label="Next page">›</button></nav>
+</section></dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-head"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button">Close</button></div><section>
 <h3>Editor</h3>
 <div class="preference"><span>Theme</span><button id="theme" type="button">Light</button></div>
@@ -247,7 +252,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <p>Local <strong>PNG/JPEG only</strong>: at most 10 MB, 25 megapixels and 16,000 pixels per side before processing. Images are re-encoded, with metadata removed, and reduced to at most 2,400 pixels per side. Stored images are limited to 5 MB each, 25 MB total and 32 images per tab, including images retained for undo. No SVG, GIF or remote image links.</p>
 </details>
 <details><summary>Downloads and backups</summary>
-<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the same setup as Print beside Preview. Choose paper size, orientation, margins and text size, then select Save as PDF in the browser dialog. Only the rendered document is printed, including images, on a white page.</p>
+<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the same layout preview as Print beside Preview or Cmd/Ctrl+P. Choose paper size, orientation, margins and text size, then select Save as PDF in the browser dialog. Only the rendered document is printed, including images, on a white page.</p>
 <p><strong>Export session:</strong> the current tab, including images and history. <strong>Export workspace:</strong> all documents, folders and saved history. <strong>Import backup</strong> opens a single-session file in a new tab when space is available; a workspace backup replaces the workspace after confirmation.</p>
 <p>Drafts and images save in this browser. Export a workspace backup to transfer them between browsers or to the offline editor.</p>
 </details>

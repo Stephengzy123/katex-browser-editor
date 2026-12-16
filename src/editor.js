@@ -1413,15 +1413,14 @@ function restorePrintMath(){
 }
 function fitPrintMath(){
   restorePrintMath();
-  const style=getComputedStyle(preview);
-  const previewWidth=preview.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-
-  const width=Math.min(previewWidth,printWidthMm*96/25.4)-2;
+  fitMathToWidth(preview,printWidthMm*96/25.4-2);
+}
+function fitMathToWidth(root,width){
   if(width<=0)return;
-  for(const element of preview.querySelectorAll('.katex:not(.katex-prose)')){
+  for(const element of root.querySelectorAll('.katex:not(.katex-prose)')){
     const naturalWidth=element.getBoundingClientRect().width;
     if(naturalWidth<=width)continue;
-    printMathStyles.push({element,value:element.style.getPropertyValue('font-size'),priority:element.style.getPropertyPriority('font-size')});
+    if(root===preview)printMathStyles.push({element,value:element.style.getPropertyValue('font-size'),priority:element.style.getPropertyPriority('font-size')});
     // KaTeX may change its internal line breaks as its font shrinks. Re-measure after each pass.
     for(let pass=0;pass<6;pass++){
       const measured=Math.max(element.getBoundingClientRect().width,element.scrollWidth);
@@ -1674,23 +1673,76 @@ const printStyle=document.createElement('style');
 document.head.append(printStyle);
 const printDialog=$('print-dialog');
 $('cancel-print').onclick=()=>printDialog.close();
-for(const id of ['print-preview','download-pdf']){
-  $(id).onclick=()=>{
-    if(preparingPdf)return;
-    $('settings-dialog').close();
-    printDialog.showModal();
-  };
+const sheet=$('paper-sheet'), paperWindow=$('paper-window'), stage=$('paper-stage');
+let pageIndex=0, pageTotal=1;
+function pageSettings(){
+  const paper=$('paper').value, orientation=$('orientation').value;
+  const margins=$('margins').valueAsNumber, size=$('print-size').valueAsNumber;
+  const sizes={Letter:[215.9,279.4],A4:[210,297],A5:[148,210],Legal:[215.9,355.6]};
+  const [width,height]=orientation==='landscape'?sizes[paper].reverse():sizes[paper];
+  return {paper,orientation,margins,size,width,height};
 }
+function showPage(index){
+  pageIndex=Math.max(0,Math.min(index,pageTotal-1));
+  paperWindow.scrollLeft=pageIndex*paperWindow.getBoundingClientRect().width/(sheetScale||1);
+  $('page-count').textContent='Page '+(pageIndex+1)+' of '+pageTotal;
+  $('page-back').disabled=pageIndex===0;
+  $('page-next').disabled=pageIndex===pageTotal-1;
+}
+let sheetScale=1;
+function scaleSheet(){
+  if(!printDialog.open)return;
+  sheetScale=Math.min(stage.clientWidth/sheet.offsetWidth,stage.clientHeight/sheet.offsetHeight);
+  sheet.style.transform='scale('+sheetScale+') translate(-50%,-50%)';
+}
+new ResizeObserver(scaleSheet).observe(stage);
+function layoutPages(){
+  if(!printDialog.open||!$('print-options').matches(':valid'))return;
+  const {width,height,margins,size}=pageSettings();
+  sheet.style.transform='none';
+  sheet.style.width=width+'mm';
+  sheet.style.height=height+'mm';
+  sheet.style.padding=margins+'mm';
+  sheet.style.setProperty('--page-room',(height-2*margins)+'mm');
+  const copy=preview.cloneNode(true);
+  copy.removeAttribute('id');
+  copy.removeAttribute('style');
+  copy.className='print-copy';
+  copy.style.fontSize=size+'pt';
+  copy.inert=true;
+  paperWindow.replaceChildren(copy);
+  fitMathToWidth(copy,paperWindow.clientWidth-2);
+  pageTotal=Math.max(1,Math.round(paperWindow.scrollWidth/paperWindow.getBoundingClientRect().width));
+  scaleSheet();
+  showPage(pageIndex);
+}
+$('page-back').onclick=()=>showPage(pageIndex-1);
+$('page-next').onclick=()=>showPage(pageIndex+1);
+$('print-options').oninput=layoutPages;
+printDialog.onclose=()=>{if(!printDialog.open)paperWindow.replaceChildren();};
+function openPrintLayout(){
+  if(preparingPdf||printDialog.open||!activeTab())return;
+  $('settings-dialog').close();
+  pageIndex=0;
+  printDialog.showModal();
+  layoutPages();
+  Promise.all([document.fonts.ready,...Array.from(preview.querySelectorAll('img'),img=>img.decode())])
+    .then(layoutPages,layoutPages);
+}
+$('print-preview').onclick=$('download-pdf').onclick=openPrintLayout;
+document.addEventListener('keydown',event=>{
+  if(!(event.metaKey||event.ctrlKey)||event.shiftKey||event.altKey||event.key.toLowerCase()!=='p'||!activeTab())return;
+  event.preventDefault();
+  openPrintLayout();
+});
 $('print-options').addEventListener('submit',async event=>{
   event.preventDefault();
   printDialog.close();
-  const paper=$('paper').value;
-  const orientation=$('orientation').value;
-  const margins=$('margins').valueAsNumber;
-  const sizes={Letter:[215.9,279.4],A4:[210,297],A5:[148,210],Legal:[215.9,355.6]};
-  printWidthMm=sizes[paper][orientation==='landscape'?1:0]-2*margins;
+  const {paper,orientation,margins,size,width,height}=pageSettings();
+  printWidthMm=width-2*margins;
   printStyle.textContent=`@page{size:${paper} ${orientation};margin:${margins}mm}
-    @media print{#columns #preview{font-size:${$('print-size').valueAsNumber}pt!important}}`;
+    @media print{#columns #preview{font-size:${size}pt!important}
+    #preview .editor-image img{max-height:min(9in,${height-2*margins}mm)}}`;
   if(preparingPdf)return;
   render();
   if($('error').textContent){$('status').textContent='Fix the LaTeX preview error before exporting a PDF.';return;}
@@ -1701,7 +1753,6 @@ $('print-options').addEventListener('submit',async event=>{
     if(document.fonts)await document.fonts.ready;
     await Promise.all([...preview.querySelectorAll('img')].map(image=>image.decode()));
     await new Promise(resolve=>requestAnimationFrame(resolve));
-    $('status').textContent='Choose Save as PDF in the print dialog. Only the preview is printed.';
     window.print();
   }catch{$('status').textContent='Could not open printing. Use your browser’s Print command and choose Save as PDF.';}
   finally{preparingPdf=false;$('download-pdf').disabled=false;}

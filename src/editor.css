@@ -354,3 +354,5 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
   #print-options{max-width:none}
   #paper-stage{height:46dvh}
 }
+.asy-diagram{display:block;break-inside:avoid;margin:.6em auto;white-space:pre-wrap;font-size:.9em;text-align:center}
+.asy-diagram img{display:block;background:white;margin:auto;max-width:100%;max-height:var(--page-room,9in);object-fit:contain}

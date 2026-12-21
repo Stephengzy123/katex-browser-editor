@@ -37,7 +37,7 @@ function imagePdf(images,widthMm,heightMm,pixelWidth,pixelHeight){
 
 async function downloadLayoutPdf(){
   const form=$('print-options'), message=$('pdf-status');
-  if(preparingPdf||!form.reportValidity())return;
+  if(preparingPdf||!form.reportValidity()||!diagrams.printable())return;
   if(!source.value.trim()||$('error').textContent){
     message.textContent='Enter a document and resolve preview errors first.';
     return;

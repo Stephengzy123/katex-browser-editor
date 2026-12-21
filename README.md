@@ -177,3 +177,20 @@ KaTeX assets are in `src/vendor/`.
 After editing the source, run `python3 scripts/build-offline.py` to regenerate
 `KaTeX Editor.html` for offline downloads. Commit the source and regenerated
 file together.
+
+### Asymptote diagrams
+
+Enable **Settings → Render Asymptote diagrams** and use a fenced block in Text + math.
+
+```asy
+size(180);
+pair A=(0,0), B=(4,0), C=(1,3);
+draw(A--B--C--cycle);
+dot("$A$",A,SW);
+dot("$B$",B,SE);
+dot("$C$",C,N);
+```
+
+The first diagram downloads about 33 MB of compiler assets from jsDelivr. The browser stores them in IndexedDB separately from document backups. The standalone editor can compile offline once cached in that browser. Clearing site data or switching browsers requires another download. Only the compiler files are requested. Diagram source stays local.
+
+Closed `asy` and `asymptote` blocks render after an 800 ms pause. This supports 2D SVG output with native lettering and simple labels, without a full TeX engine or 3D viewer. Each diagram has a 15-second worker timeout. Turn the option off to display the original code.

@@ -1285,7 +1285,14 @@ function appendMarkdown(text,parent,sourceOffset){
   for(let index=0;index<lines.length;index++){
     const line=lines[index],heading=/^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$/.exec(line);
     if(/^ {0,3}```/.test(line)){
-      flushPlain();const firstLine=index,contents=[];while(index+1<lines.length&&!/^ {0,3}```[ \t]*$/.test(lines[index+1]))contents.push(lines[++index]);if(index+1<lines.length)index++;
+      flushPlain();const firstLine=index,contents=[];while(index+1<lines.length&&!/^ {0,3}```[ \t]*$/.test(lines[index+1]))contents.push(lines[++index]);const closed=index+1<lines.length;
+      if(closed)index++;
+      if(closed&&diagrams.enabled&&/^ {0,3}``` *(asy|asymptote)\s*$/i.test(line)){
+        const diagram=diagrams.block(restore(contents.join('\n')));
+        parent.append(diagram);
+        mapPreviewBlock(diagram,locations[firstLine].start,locations[index].end);
+        continue;
+      }
       const pre=document.createElement('pre'),code=document.createElement('code');code.textContent=restore(contents.join('\n'));pre.append(code);parent.append(pre);mapPreviewBlock(pre,locations[firstLine].start,locations[index].end);continue;
     }
     const small = /^ {0,3}-#[ \t]+(.+)$/.exec(line);
@@ -1459,6 +1466,7 @@ function render(){
     }catch(error){$('error').textContent=error.message;}
   }
   wrapLatexProse();
+  diagrams.schedule();
   preview.scrollTop=previewScroll;
   $('display-label').hidden=mode.value!=='document';
   $('insert-line').hidden=false;
@@ -1737,6 +1745,7 @@ document.addEventListener('keydown',event=>{
 });
 $('print-options').addEventListener('submit',async event=>{
   event.preventDefault();
+  if(!diagrams.printable())return;
   printDialog.close();
   const {paper,orientation,margins,size,width,height}=pageSettings();
   printWidthMm=width-2*margins;

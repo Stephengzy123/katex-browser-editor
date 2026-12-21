@@ -486,7 +486,10 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
   #paper-stage{height:46dvh}
 }
 .asy-diagram{display:block;break-inside:avoid;margin:.6em auto;white-space:pre-wrap;font-size:.9em;text-align:center}
-.asy-diagram img{display:block;background:white;margin:auto;max-width:100%;max-height:var(--page-room,9in);object-fit:contain}
+.asy-paper{display:inline-block;vertical-align:top;background:white;color:black;max-width:100%;padding:14px 22px}
+.asy-frame{position:relative;container-type:inline-size;max-width:min(100%,calc((var(--page-room,9in) - 30px)*var(--asy-ratio)))}
+.asy-frame img{display:block;width:100%;height:auto}
+.asy-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1;color:black}
 </style></head><body>
 <h1>KaTeX editor</h1><p id="editor-update" role="status" hidden><span id="update-message">A new editor version is available.</span> <button id="update-now">Update now</button> <button id="download-update">Download copy</button> <button id="update-later">Later</button></p>
 <aside id="files" hidden>
@@ -559,7 +562,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <h3>Editor</h3>
 <div class="preference"><span>Theme</span><button id="theme" type="button">Light</button></div>
 <label class="preference">Render Asymptote diagrams<input type="checkbox" id="enable-asy"></label>
-<p>Use fenced <code>asy</code> blocks in Text + math. The first diagram downloads a compiler (~33 MB from jsDelivr). Code stays on this device. Offline rendering requires the cached compiler. TeX labels are limited.</p>
+<p>Use fenced <code>asy</code> blocks in Text + math. The first diagram downloads a compiler (~33 MB from jsDelivr). Code stays on this device. Offline rendering requires the cached compiler. Use <code>dot("$A$", A, SW);</code> or <code>label("$A$", A, SW);</code> for KaTeX labels. Resize below the diagram in split view with a single numeric size or no size directive.</p>
 <label class="preference">Click expanded preview to edit<input type="checkbox" id="preview-click-edit"></label>
 <label class="preference">Suggest LaTeX commands<input type="checkbox" id="completion-enabled" checked></label>
 <label class="preference">Follow source scrolling by default<input type="checkbox" id="scroll-sync"></label>
@@ -686,11 +689,20 @@ const diagrams=(()=>{
           .replace('new URL("asy.data", t).href',JSON.stringify(url(assets.data,'application/octet-stream')));
         const {createAsymptote}=await import(url(moduleText));
         const compiler=await createAsymptote({glueUrl:url(assets.glue),wasmUrl:url(assets.wasm,'application/wasm'),asyglUrl:'unused'});
-        // The WASM backend uses native lettering and has no TeX engine.
-        const native=code.replace(/(\b(?:dot|label)\s*\(\s*)"\$([A-Za-z0-9 ]+)\$"/g,'$1"$2"');
+        // Let Asymptote place a single tagged glyph for each literal math label.
+        // Skip comments and other strings so examples in the source stay untouched.
+        const labels={};
+        let id=0;
+        const native=code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|\b((?:dot|label)\s*\(\s*)"\$([^"\n]+)\$"|"[^"\n]*"|'[^'\n]*'/g,
+          (match,call,tex)=>{
+            if(!call)return match;
+            const rgb=[17,++id>>8,id&255];
+            labels['rgb('+rgb.join(',')+')']=tex;
+            return call+'Label("X",rgb('+rgb.map(c=>c+'/255.0').join(',')+'))';
+          });
         const {svg}=await compiler.render(native);
         if(!svg||svg.length>4000000)throw Error('Missing or oversized SVG');
-        postMessage({svg});
+        postMessage({svg,labels});
       }catch(e){postMessage({error:String(e.message).slice(0,500)});}
     };
   }
@@ -708,25 +720,104 @@ const diagrams=(()=>{
         worker.onmessage=({data})=>{
           clearTimeout(timeout);
           if(data.error)return reject(Error(data.error));
-          const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data.svg);
-          const img=new Image();
-          img.src=src;
-          img.decode().then(()=>resolve(src),reject);
+          try{
+            const result=prepareDiagram(data);
+            const img=new Image();
+            img.src=result.src;
+            img.decode().then(()=>resolve(result),reject);
+          }catch(error){reject(error);}
         };
         worker.postMessage({assets,code});
       });
     }finally{worker.terminate();}
   }
-  function show(node,src){
+  function prepareDiagram({svg,labels}){
+    // Never mount compiler markup into the editor. Only the image URL and
+    // independently typeset KaTeX nodes enter the live document.
+    const root=new DOMParser().parseFromString(svg,'image/svg+xml').documentElement;
+    const width=Number(root.getAttribute('width')),height=Number(root.getAttribute('height'));
+    if(!(width>0&&height>0))throw Error('Invalid diagram dimensions');
+    const positions=[];
+    for(const path of root.querySelectorAll('path[fill]')){
+      const tex=labels[path.getAttribute('fill')];
+      if(!tex)continue;
+      const points=path.getAttribute('d').match(/-?[\d.]+/g)?.map(Number);
+      if(points?.length!==20)continue;
+      const center=axis=>{
+        const values=points.filter((_,i)=>i%2===axis);
+        return (Math.min(...values)+Math.max(...values))/2;
+      };
+      positions.push({tex,x:center(0),y:center(1)});
+      path.remove();
+    }
+    const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(root));
+    return {src,width,height,positions};
+  }
+  function addSizing(node,frame,width){
+    const code=node.asySource;
+    const calls=[...code.matchAll(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"[^"\n]*"|'[^'\n]*'|\b(size\s*\(\s*)([^)]*)\)/g)].filter(m=>m[1]);
+    const call=calls[0];
+    // Preserve expressions, multiple size directives and two-axis sizing.
+    if(calls.length>1||call&&!/^\d+(?:\.\d+)?\s*$/.test(call[2]))return;
+    const initial=call?Number(call[2]):Math.round(width);
+    const controls=document.createElement('div');
+    controls.className='image-controls';
+    const slider=document.createElement('input');
+    slider.type='range';slider.min=Math.min(40,initial);slider.max=Math.max(800,initial);
+    slider.value=initial;slider.setAttribute('aria-label','Diagram size');
+    const value=document.createElement('span');
+    value.textContent=initial+' bp';
+    function change(size){
+      if(!node.isConnected||source.value.slice(node.start,node.start+code.length)!==code)return;
+      if(call){
+        const start=node.start+call.index+call[1].length;
+        replaceSource(String(size),start,start+call[2].trim().length,{focus:false});
+      }else replaceSource('size('+size+');\n',node.start,node.start,{focus:false});
+    }
+    slider.oninput=()=>{
+      value.textContent=slider.value+' bp';
+      frame.style.width=slider.value+'px';
+    };
+    slider.onchange=()=>change(Number(slider.value));
+    controls.append(slider,value);
+    for(const [title,delta] of [['Smaller',-25],['Larger',25]]){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=title;
+      button.disabled=initial+delta<=0;
+      button.onclick=()=>change(initial+delta);
+      controls.append(button);
+    }
+    node.append(controls);
+  }
+  function show(node,{src,width,height,positions}){
+    const frame=document.createElement('div');
+    frame.className='asy-frame';
+    frame.style.width=width+'px';
+    frame.style.setProperty('--asy-ratio',width/height);
     const img=document.createElement('img');
     img.src=src;img.alt='Asymptote diagram';
-    node.replaceChildren(img);
+    frame.append(img);
+    for(const {tex,x,y} of positions){
+      const label=document.createElement('span');
+      label.className='asy-label';
+      label.style.left=x/width*100+'%';
+      label.style.top=y/height*100+'%';
+      label.style.fontSize=1600/width+'cqw';
+      katex.render(tex,label,{...options,throwOnError:false,trust:false});
+      frame.append(label);
+    }
+    const paper=document.createElement('div');
+    paper.className='asy-paper';
+    paper.append(frame);
+    node.replaceChildren(paper);
+    addSizing(node,frame,width);
     node.dataset.ready='true';
   }
-  function block(code){
+  function block(code,start){
     const node=document.createElement('div');
     node.className='asy-diagram';
     node.asySource=code;
+    node.start=start;
     if(cache.has(code))show(node,cache.get(code));
     else node.textContent='Preparing Asymptote…';
     return node;
@@ -2055,7 +2146,7 @@ function appendMarkdown(text,parent,sourceOffset){
       flushPlain();const firstLine=index,contents=[];while(index+1<lines.length&&!/^ {0,3}```[ \t]*$/.test(lines[index+1]))contents.push(lines[++index]);const closed=index+1<lines.length;
       if(closed)index++;
       if(closed&&diagrams.enabled&&/^ {0,3}``` *(asy|asymptote)\s*$/i.test(line)){
-        const diagram=diagrams.block(restore(contents.join('\n')));
+        const diagram=diagrams.block(restore(contents.join('\n')),locations[firstLine].end+1);
         parent.append(diagram);
         mapPreviewBlock(diagram,locations[firstLine].start,locations[index].end);
         continue;
@@ -2228,7 +2319,7 @@ function render(){
         katex.render(tex,preview,{...options,displayMode:true});
       }else{
         renderDocumentImages(source.value);
-        renderMathInElement(preview,{...options,ignoredClasses:['editor-image'],preProcess:tex=>fullSizeMath?String.fromCharCode(92)+'displaystyle '+tex:tex,delimiters:[...environmentDelimiters,{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],errorCallback:message=>{$('error').textContent=message;}});
+        renderMathInElement(preview,{...options,ignoredClasses:['editor-image','asy-diagram'],preProcess:tex=>fullSizeMath?String.fromCharCode(92)+'displaystyle '+tex:tex,delimiters:[...environmentDelimiters,{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],errorCallback:message=>{$('error').textContent=message;}});
       }
     }catch(error){$('error').textContent=error.message;}
   }
@@ -3083,7 +3174,7 @@ printDialog.addEventListener('close',()=>{$('pdf-status').textContent='';});
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="45" data-digest="e96909dbb427bf2aa8b74841d6cc3684f52597ae5b8f8310984357ab1ae1f9fe">(() => {
+</script><script data-build="47" data-digest="4e91b86f76d30fb2aea63cf38d28bfb772a50a3cc91d40c0f6380a3138c8e69b">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';

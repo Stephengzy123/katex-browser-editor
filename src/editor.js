@@ -1288,7 +1288,7 @@ function appendMarkdown(text,parent,sourceOffset){
       flushPlain();const firstLine=index,contents=[];while(index+1<lines.length&&!/^ {0,3}```[ \t]*$/.test(lines[index+1]))contents.push(lines[++index]);const closed=index+1<lines.length;
       if(closed)index++;
       if(closed&&diagrams.enabled&&/^ {0,3}``` *(asy|asymptote)\s*$/i.test(line)){
-        const diagram=diagrams.block(restore(contents.join('\n')));
+        const diagram=diagrams.block(restore(contents.join('\n')),locations[firstLine].end+1);
         parent.append(diagram);
         mapPreviewBlock(diagram,locations[firstLine].start,locations[index].end);
         continue;
@@ -1461,7 +1461,7 @@ function render(){
         katex.render(tex,preview,{...options,displayMode:true});
       }else{
         renderDocumentImages(source.value);
-        renderMathInElement(preview,{...options,ignoredClasses:['editor-image'],preProcess:tex=>fullSizeMath?String.fromCharCode(92)+'displaystyle '+tex:tex,delimiters:[...environmentDelimiters,{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],errorCallback:message=>{$('error').textContent=message;}});
+        renderMathInElement(preview,{...options,ignoredClasses:['editor-image','asy-diagram'],preProcess:tex=>fullSizeMath?String.fromCharCode(92)+'displaystyle '+tex:tex,delimiters:[...environmentDelimiters,{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],errorCallback:message=>{$('error').textContent=message;}});
       }
     }catch(error){$('error').textContent=error.message;}
   }

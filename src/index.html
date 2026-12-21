@@ -200,7 +200,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <h3>Editor</h3>
 <div class="preference"><span>Theme</span><button id="theme" type="button">Light</button></div>
 <label class="preference">Render Asymptote diagrams<input type="checkbox" id="enable-asy"></label>
-<p>Use fenced <code>asy</code> blocks in Text + math. The first diagram downloads a compiler (~33 MB from jsDelivr). Code stays on this device. Offline rendering requires the cached compiler. TeX labels are limited.</p>
+<p>Use fenced <code>asy</code> blocks in Text + math. The first diagram downloads a compiler (~33 MB from jsDelivr). Code stays on this device. Offline rendering requires the cached compiler. Use <code>dot("$A$", A, SW);</code> or <code>label("$A$", A, SW);</code> for KaTeX labels. Resize below the diagram in split view with a single numeric size or no size directive.</p>
 <label class="preference">Click expanded preview to edit<input type="checkbox" id="preview-click-edit"></label>
 <label class="preference">Suggest LaTeX commands<input type="checkbox" id="completion-enabled" checked></label>
 <label class="preference">Follow source scrolling by default<input type="checkbox" id="scroll-sync"></label>

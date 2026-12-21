@@ -60,11 +60,20 @@ const diagrams=(()=>{
           .replace('new URL("asy.data", t).href',JSON.stringify(url(assets.data,'application/octet-stream')));
         const {createAsymptote}=await import(url(moduleText));
         const compiler=await createAsymptote({glueUrl:url(assets.glue),wasmUrl:url(assets.wasm,'application/wasm'),asyglUrl:'unused'});
-        // The WASM backend uses native lettering and has no TeX engine.
-        const native=code.replace(/(\b(?:dot|label)\s*\(\s*)"\$([A-Za-z0-9 ]+)\$"/g,'$1"$2"');
+        // Let Asymptote place a single tagged glyph for each literal math label.
+        // Skip comments and other strings so examples in the source stay untouched.
+        const labels={};
+        let id=0;
+        const native=code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|\b((?:dot|label)\s*\(\s*)"\$([^"\n]+)\$"|"[^"\n]*"|'[^'\n]*'/g,
+          (match,call,tex)=>{
+            if(!call)return match;
+            const rgb=[17,++id>>8,id&255];
+            labels['rgb('+rgb.join(',')+')']=tex;
+            return call+'Label("X",rgb('+rgb.map(c=>c+'/255.0').join(',')+'))';
+          });
         const {svg}=await compiler.render(native);
         if(!svg||svg.length>4000000)throw Error('Missing or oversized SVG');
-        postMessage({svg});
+        postMessage({svg,labels});
       }catch(e){postMessage({error:String(e.message).slice(0,500)});}
     };
   }
@@ -82,25 +91,104 @@ const diagrams=(()=>{
         worker.onmessage=({data})=>{
           clearTimeout(timeout);
           if(data.error)return reject(Error(data.error));
-          const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data.svg);
-          const img=new Image();
-          img.src=src;
-          img.decode().then(()=>resolve(src),reject);
+          try{
+            const result=prepareDiagram(data);
+            const img=new Image();
+            img.src=result.src;
+            img.decode().then(()=>resolve(result),reject);
+          }catch(error){reject(error);}
         };
         worker.postMessage({assets,code});
       });
     }finally{worker.terminate();}
   }
-  function show(node,src){
+  function prepareDiagram({svg,labels}){
+    // Never mount compiler markup into the editor. Only the image URL and
+    // independently typeset KaTeX nodes enter the live document.
+    const root=new DOMParser().parseFromString(svg,'image/svg+xml').documentElement;
+    const width=Number(root.getAttribute('width')),height=Number(root.getAttribute('height'));
+    if(!(width>0&&height>0))throw Error('Invalid diagram dimensions');
+    const positions=[];
+    for(const path of root.querySelectorAll('path[fill]')){
+      const tex=labels[path.getAttribute('fill')];
+      if(!tex)continue;
+      const points=path.getAttribute('d').match(/-?[\d.]+/g)?.map(Number);
+      if(points?.length!==20)continue;
+      const center=axis=>{
+        const values=points.filter((_,i)=>i%2===axis);
+        return (Math.min(...values)+Math.max(...values))/2;
+      };
+      positions.push({tex,x:center(0),y:center(1)});
+      path.remove();
+    }
+    const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(root));
+    return {src,width,height,positions};
+  }
+  function addSizing(node,frame,width){
+    const code=node.asySource;
+    const calls=[...code.matchAll(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"[^"\n]*"|'[^'\n]*'|\b(size\s*\(\s*)([^)]*)\)/g)].filter(m=>m[1]);
+    const call=calls[0];
+    // Preserve expressions, multiple size directives and two-axis sizing.
+    if(calls.length>1||call&&!/^\d+(?:\.\d+)?\s*$/.test(call[2]))return;
+    const initial=call?Number(call[2]):Math.round(width);
+    const controls=document.createElement('div');
+    controls.className='image-controls';
+    const slider=document.createElement('input');
+    slider.type='range';slider.min=Math.min(40,initial);slider.max=Math.max(800,initial);
+    slider.value=initial;slider.setAttribute('aria-label','Diagram size');
+    const value=document.createElement('span');
+    value.textContent=initial+' bp';
+    function change(size){
+      if(!node.isConnected||source.value.slice(node.start,node.start+code.length)!==code)return;
+      if(call){
+        const start=node.start+call.index+call[1].length;
+        replaceSource(String(size),start,start+call[2].trim().length,{focus:false});
+      }else replaceSource('size('+size+');\n',node.start,node.start,{focus:false});
+    }
+    slider.oninput=()=>{
+      value.textContent=slider.value+' bp';
+      frame.style.width=slider.value+'px';
+    };
+    slider.onchange=()=>change(Number(slider.value));
+    controls.append(slider,value);
+    for(const [title,delta] of [['Smaller',-25],['Larger',25]]){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=title;
+      button.disabled=initial+delta<=0;
+      button.onclick=()=>change(initial+delta);
+      controls.append(button);
+    }
+    node.append(controls);
+  }
+  function show(node,{src,width,height,positions}){
+    const frame=document.createElement('div');
+    frame.className='asy-frame';
+    frame.style.width=width+'px';
+    frame.style.setProperty('--asy-ratio',width/height);
     const img=document.createElement('img');
     img.src=src;img.alt='Asymptote diagram';
-    node.replaceChildren(img);
+    frame.append(img);
+    for(const {tex,x,y} of positions){
+      const label=document.createElement('span');
+      label.className='asy-label';
+      label.style.left=x/width*100+'%';
+      label.style.top=y/height*100+'%';
+      label.style.fontSize=1600/width+'cqw';
+      katex.render(tex,label,{...options,throwOnError:false,trust:false});
+      frame.append(label);
+    }
+    const paper=document.createElement('div');
+    paper.className='asy-paper';
+    paper.append(frame);
+    node.replaceChildren(paper);
+    addSizing(node,frame,width);
     node.dataset.ready='true';
   }
-  function block(code){
+  function block(code,start){
     const node=document.createElement('div');
     node.className='asy-diagram';
     node.asySource=code;
+    node.start=start;
     if(cache.has(code))show(node,cache.get(code));
     else node.textContent='Preparing Asymptote…';
     return node;

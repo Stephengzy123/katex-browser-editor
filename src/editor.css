@@ -355,4 +355,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
   #paper-stage{height:46dvh}
 }
 .asy-diagram{display:block;break-inside:avoid;margin:.6em auto;white-space:pre-wrap;font-size:.9em;text-align:center}
-.asy-diagram img{display:block;background:white;margin:auto;max-width:100%;max-height:var(--page-room,9in);object-fit:contain}
+.asy-paper{display:inline-block;vertical-align:top;background:white;color:black;max-width:100%;padding:14px 22px}
+.asy-frame{position:relative;container-type:inline-size;max-width:min(100%,calc((var(--page-room,9in) - 30px)*var(--asy-ratio)))}
+.asy-frame img{display:block;width:100%;height:auto}
+.asy-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1;color:black}

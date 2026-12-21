@@ -193,4 +193,6 @@ dot("$C$",C,N);
 
 The first diagram downloads about 33 MB of compiler assets from jsDelivr. The browser stores them in IndexedDB separately from document backups. The standalone editor can compile offline once cached in that browser. Clearing site data or switching browsers requires another download. Only the compiler files are requested. Diagram source stays local.
 
-Closed `asy` and `asymptote` blocks render after an 800 ms pause. This supports 2D SVG output with native lettering and simple labels, without a full TeX engine or 3D viewer. Each diagram has a 15-second worker timeout. Turn the option off to display the original code.
+Closed `asy` and `asymptote` blocks render after an 800 ms pause. The editor renders literal math strings in the first argument of `dot` and `label` with KaTeX. Plain strings use native lettering. Complex labels can overlap because Asymptote reserves space for one character. There is no full TeX engine or 3D viewer.
+
+In split view, use the slider or Smaller and Larger buttons below the diagram to change a single numeric `size(200);` or insert one when absent. Edit expressions, multiple directives and two-dimensional sizes directly in source. Each diagram has a 15-second worker timeout. Turn the option off to display the original code.

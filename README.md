@@ -122,7 +122,7 @@ Browser storage is not a permanent backup. Clearing browser data, using a differ
 
 ### PDF
 
-Choose **Settings → Download PDF**, then select **Save as PDF** in the browser’s print dialog.
+Choose **Settings → Download PDF**, then **Download PDF** in the layout window to save an image-based PDF locally. For selectable text, choose **Print → Save as PDF** instead.
 
 The PDF prints the rendered preview, using the current tab’s Full-size math setting. Editor controls are excluded, and the page uses a white background.
 
@@ -149,7 +149,7 @@ Files you download or share may contain your document text, images, and—when e
 ## Limitations
 
 - KaTeX supports a subset of LaTeX math notation; this is not a full LaTeX compiler.
-- PDF output uses browser printing, so print settings can affect pagination.
+- Browser printing may paginate differently from direct PDF downloads.
 - Very wide equations may be reduced in size to fit the PDF page.
 - Saved work is local to the browser and is not automatically synchronized between devices.
 

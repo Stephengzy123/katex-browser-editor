@@ -189,8 +189,8 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <label>Orientation <select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
 <label>Margins (mm) <input type="number" id="margins" min="0" max="50" value="16" required></label>
 <label>Text size (pt) <input type="number" id="print-size" min="6" max="32" step="0.5" value="12" required></label>
-<div><button type="button" id="cancel-print">Cancel</button> <button type="submit">Continue to print…</button></div>
-<small>Use the browser dialog for final pagination and Save as PDF.</small>
+<div><button type="button" id="cancel-print">Cancel</button> <button type="submit">Print…</button> <button type="button" id="save-pdf">Download PDF</button></div>
+<small>Download PDF saves page images. For selectable text, use Print → Save as PDF.</small><small id="pdf-status" role="status"></small>
 </form>
 <section id="print-layout" aria-label="Print layout">
 <div id="paper-stage"><div id="paper-sheet"><div id="paper-window"></div></div></div>
@@ -252,7 +252,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <p>Local <strong>PNG/JPEG only</strong>: at most 10 MB, 25 megapixels and 16,000 pixels per side before processing. Images are re-encoded, with metadata removed, and reduced to at most 2,400 pixels per side. Stored images are limited to 5 MB each, 25 MB total and 32 images per tab, including images retained for undo. No SVG, GIF or remote image links.</p>
 </details>
 <details><summary>Downloads and backups</summary>
-<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the same layout preview as Print beside Preview or Cmd/Ctrl+P. Choose paper size, orientation, margins and text size, then select Save as PDF in the browser dialog. Only the rendered document is printed, including images, on a white page.</p>
+<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the same layout preview as Print beside Preview or Cmd/Ctrl+P. Choose paper size, orientation, margins and text size, then choose Download PDF for a direct image-based file or Print for selectable text. Only the rendered document is printed, including images, on a white page.</p>
 <p><strong>Export session:</strong> the current tab, including images and history. <strong>Export workspace:</strong> all documents, folders and saved history. <strong>Import backup</strong> opens a single-session file in a new tab when space is available; a workspace backup replaces the workspace after confirmation.</p>
 <p>Drafts and images save in this browser. Export a workspace backup to transfer them between browsers or to the offline editor.</p>
 </details>
@@ -264,4 +264,4 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 <script src="vendor/katex.min.js"></script>
 <script src="vendor/auto-render.min.js"></script>
 <script src="editor.js"></script>
-<script src="editing.js"></script></body></html>
+<script src="pdf.js"></script><script src="editing.js"></script></body></html>

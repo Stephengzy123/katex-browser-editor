@@ -546,8 +546,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <label>Orientation <select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
 <label>Margins (mm) <input type="number" id="margins" min="0" max="50" value="16" required></label>
 <label>Text size (pt) <input type="number" id="print-size" min="6" max="32" step="0.5" value="12" required></label>
-<div><button type="button" id="cancel-print">Cancel</button> <button type="submit">Continue to print…</button></div>
-<small>Use the browser dialog for final pagination and Save as PDF.</small>
+<div><button type="button" id="cancel-print">Cancel</button> <button type="submit">Print…</button> <button type="button" id="save-pdf">Download PDF</button></div>
+<small>Download PDF saves page images. For selectable text, use Print → Save as PDF.</small><small id="pdf-status" role="status"></small>
 </form>
 <section id="print-layout" aria-label="Print layout">
 <div id="paper-stage"><div id="paper-sheet"><div id="paper-window"></div></div></div>
@@ -609,7 +609,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px;background-ima
 <p>Local <strong>PNG/JPEG only</strong>: at most 10 MB, 25 megapixels and 16,000 pixels per side before processing. Images are re-encoded, with metadata removed, and reduced to at most 2,400 pixels per side. Stored images are limited to 5 MB each, 25 MB total and 32 images per tab, including images retained for undo. No SVG, GIF or remote image links.</p>
 </details>
 <details><summary>Downloads and backups</summary>
-<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the same layout preview as Print beside Preview or Cmd/Ctrl+P. Choose paper size, orientation, margins and text size, then select Save as PDF in the browser dialog. Only the rendered document is printed, including images, on a white page.</p>
+<p><strong>Download .tex:</strong> source text with image markers omitted. <strong>Download PDF:</strong> opens the same layout preview as Print beside Preview or Cmd/Ctrl+P. Choose paper size, orientation, margins and text size, then choose Download PDF for a direct image-based file or Print for selectable text. Only the rendered document is printed, including images, on a white page.</p>
 <p><strong>Export session:</strong> the current tab, including images and history. <strong>Export workspace:</strong> all documents, folders and saved history. <strong>Import backup</strong> opens a single-session file in a new tab when space is available; a workspace backup replaces the workspace after confirmation.</p>
 <p>Drafts and images save in this browser. Export a workspace backup to transfer them between browsers or to the offline editor.</p>
 </details>
@@ -2486,7 +2486,109 @@ window.addEventListener('afterprint',()=>requestAnimationFrame(syncPreviewSource
 
 setHelperTab('notation');render();initializeSession();
 </script>
-<script>(() => {
+<script>// One JPEG XObject per page. Keep binary streams as Blobs so only one
+// uncompressed page needs to be in memory at a time.
+function imagePdf(images,widthMm,heightMm,pixelWidth,pixelHeight){
+  const w=(widthMm*72/25.4).toFixed(3), h=(heightMm*72/25.4).toFixed(3);
+  const parts=[], offsets=[0];
+  let length=0;
+  function append(part){
+    parts.push(part);
+    length+=typeof part==='string'?part.length:part.size; // ASCII syntax only
+  }
+  function object(body,stream){
+    const id=offsets.length;
+    offsets.push(length);
+    append(id+' 0 obj\n<< '+body);
+    if(stream){
+      append(' /Length '+stream.size+' >>\nstream\n');
+      append(stream);
+      append('\nendstream');
+    }else append(' >>');
+    append('\nendobj\n');
+  }
+  append('%PDF-1.4\n');
+  object('/Type /Catalog /Pages 2 0 R');
+  object('/Type /Pages /Count '+images.length+' /Kids ['+images.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']');
+  for(const image of images){
+    const id=offsets.length;
+    object(`/Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im ${id+2} 0 R >> >> /Contents ${id+1} 0 R`);
+    object('',new Blob([`q ${w} 0 0 ${h} 0 0 cm /Im Do Q`]));
+    object(`/Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`,image);
+  }
+  const start=length;
+  append('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+  for(const offset of offsets.slice(1))append(String(offset).padStart(10,'0')+' 00000 n \n');
+  append(`trailer\n<< /Root 1 0 R /Size ${offsets.length} >>\nstartxref\n${start}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+
+async function downloadLayoutPdf(){
+  const form=$('print-options'), message=$('pdf-status');
+  if(preparingPdf||!form.reportValidity())return;
+  if(!source.value.trim()||$('error').textContent){
+    message.textContent='Enter a document and resolve preview errors first.';
+    return;
+  }
+  preparingPdf=true;
+  const controls=Array.from(form.elements).filter(el=>el.id!=='cancel-print');
+  const cancelled=()=>!printDialog.open;
+  try{
+    message.textContent='Preparing PDF…';
+    await document.fonts.ready;
+    await Promise.all(Array.from(preview.querySelectorAll('img'),img=>img.decode()));
+    if(cancelled())return;
+    layoutPages();
+    controls.forEach(el=>el.disabled=true);
+    const {width,height}=pageSettings(), count=pageTotal;
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(width*216/25.4);
+    canvas.height=Math.round(height*216/25.4);
+    const ctx=canvas.getContext('2d',{alpha:false});
+    // Embed the editor's own styles, including bundled fonts, inside the
+    // isolated SVG. User content stays DOM text via XML serialization.
+    const page=sheet.cloneNode(true);
+    page.style.cssText+= ';position:static;transform:none;box-shadow:none';
+    page.querySelectorAll('.image-controls').forEach(el=>el.remove());
+    const copy=page.querySelector('.print-copy');
+    const css=document.createElement('style');
+    css.textContent=Array.from(document.styleSheets,s=>Array.from(s.cssRules,r=>r.cssText).join('\n')).join('\n');
+    page.prepend(css);
+    const serializer=new XMLSerializer(), images=[];
+    const step=parseFloat(getComputedStyle(paperWindow).width);
+    for(let i=0;i<count;i++){
+      if(cancelled())return;
+      message.textContent='Preparing page '+(i+1)+' of '+count+'…';
+      copy.style.transform='translateX('+(-i*step)+'px)';
+      const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${width*96/25.4} ${height*96/25.4}"><foreignObject width="100%" height="100%">${serializer.serializeToString(page)}</foreignObject></svg>`;
+      const image=new Image();
+      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+      await image.decode();
+      ctx.fillStyle='white';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0);
+      const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.96));
+      if(jpeg?.type!=='image/jpeg')throw Error('JPEG unavailable');
+      images.push(jpeg);
+    }
+    if(cancelled())return;
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(imagePdf(images,width,height,canvas.width,canvas.height));
+    link.download=downloadName()+'.pdf';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    printDialog.close();
+  }catch(error){
+    console.warn('Direct PDF export failed',error);
+    message.textContent='PDF export failed. Try Print and choose Save as PDF.';
+  }finally{
+    controls.forEach(el=>el.disabled=false);
+    preparingPdf=false;
+  }
+}
+$('save-pdf').onclick=downloadLayoutPdf;
+printDialog.addEventListener('close',()=>{$('pdf-status').textContent='';});
+</script><script>(() => {
   const columns = $('columns');
   const splitter = $('splitter');
   function resize(percent) {
@@ -2827,7 +2929,7 @@ setHelperTab('notation');render();initializeSession();
     window.addEventListener(type,dismiss,true);
   }
 })();
-</script><script data-build="39" data-digest="ebe5f17f3ca347c0357efb067aca72c85497fae2d6510950aa0326e1f0a6491d">(() => {
+</script><script data-build="40" data-digest="c77cf49f10de67bfd82820bb8c3d320e135163f44fcabaadd7b6d1800dc90a27">(() => {
   const {build, digest} = document.currentScript.dataset;
   const base = 'https://stephengzy123.github.io/katex-browser-editor/';
   const filename = 'KaTeX Editor.html';
